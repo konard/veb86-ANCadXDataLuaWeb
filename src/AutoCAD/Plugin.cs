@@ -16,7 +16,10 @@ public sealed class Plugin : IExtensionApplication
     private static PipelineModule module;
     public void Initialize()
     {
+        // Both SDK builds share the profiles in Contents.
         var root = Path.GetDirectoryName(typeof(Plugin).Assembly.Location);
+        if (Path.GetFileName(root) is "AutoCAD2020" or "AutoCAD2021-2024")
+            root = Path.GetDirectoryName(root);
         module = new PipelineModule(HttpServerPlugin.Ipc, () => new AutoCadDrawing(),
             Path.Combine(root, "profiles"), Path.Combine(Environment.GetFolderPath(
                 Environment.SpecialFolder.MyDocuments), "ANcadXDataLuaWeb"));

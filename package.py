@@ -1,5 +1,6 @@
 """Stage local widget assets and assemble the Release bundle after npm ci and dotnet build."""
 from pathlib import Path
+import re
 import shutil
 import sys
 import xml.etree.ElementTree as ET
@@ -20,29 +21,44 @@ for package, files in {
 if "--widgets" in sys.argv:
     sys.exit()
 
-bundle = Path("dist/ANcadXDataLuaWeb.bundle")
+version = ET.parse("src/ANcadXDataLuaWeb.csproj").findtext("PropertyGroup/Version")
+if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version or ""):
+    raise SystemExit("Expected a numeric major.minor.patch project version")
+
+bundle = Path("dist/ANCadXDataLuaWeb.bundle")
 if bundle.exists():
     shutil.rmtree(bundle)
 contents = bundle / "Contents"
-contents.mkdir(parents=True)
 manifest = ET.parse("bundle/PackageContents.xml")
-components = manifest.find("Components")
-if "--external-http" in sys.argv:
-    components.remove(components.find("ComponentEntry[@AppName='AcadHttpServer']"))
-else:
-    shutil.copy(".deps/AcadHttpServer/src/AutoCADHttp/bin/Release/AutoCADHttp.dll", contents)
-    shutil.copy("bundle/AutoCADHttp.settings.json", contents)
-manifest.write(bundle / "PackageContents.xml", encoding="utf-8", xml_declaration=True)
+manifest.getroot().set("AppVersion", version)
+external = "--external-http" in sys.argv
+if external:
+    for components in manifest.findall("Components"):
+        components.remove(components.find("ComponentEntry[@AppName='AcadHttpServer']"))
 
-output = Path("src/bin/Release/net48")
-for dll in output.glob("*.dll"):
-    shutil.copy(dll, contents)
-native = Path("runtimes/win-x64/native")
-(contents / native).mkdir(parents=True)
-shutil.copy(output / native / "e_sqlite3.dll", contents / native)
-for dll in ["ANcadXDataLuaWeb", "AcadPaletteSetXData.Core", "MoonSharp.Interpreter", "Microsoft.Data.Sqlite", "ClosedXML"]:
-    if not (contents / (dll + ".dll")).is_file():
-        raise SystemExit(f"Missing assembly {dll}")
+for folder, output in {
+    "AutoCAD2020": Path("src/bin/Release/23.1.0/net48"),
+    "AutoCAD2021-2024": Path("src/bin/Release/net48"),
+}.items():
+    target = contents / folder
+    target.mkdir(parents=True)
+    for dll in output.glob("*.dll"):
+        if external and dll.name == "AutoCADHttp.dll":
+            continue
+        shutil.copy(dll, target)
+    required = ["ANcadXDataLuaWeb", "AcadPaletteSetXData.Core", "MoonSharp.Interpreter",
+                "Microsoft.Data.Sqlite", "ClosedXML"]
+    if not external:
+        required.append("AutoCADHttp")
+        shutil.copy("bundle/AutoCADHttp.settings.json", target)
+    for dll in required:
+        if not (target / (dll + ".dll")).is_file():
+            raise SystemExit(f"Missing assembly {dll} in {output}")
+    native = Path("runtimes/win-x64/native")
+    (target / native).mkdir(parents=True)
+    shutil.copy(output / native / "e_sqlite3.dll", target / native)
+
+manifest.write(bundle / "PackageContents.xml", encoding="utf-8", xml_declaration=True)
 web = contents / "widgets/ancad-web"
 shutil.copytree("widgets/ancad-web", web)
 for path in Path("profiles").iterdir():

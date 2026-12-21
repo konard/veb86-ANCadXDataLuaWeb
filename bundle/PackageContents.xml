@@ -1,15 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ApplicationPackage SchemaVersion="1.0" AutodeskProduct="AutoCAD" Name="ANcadXDataLuaWeb"
-  AppVersion="1.0.0" ProductCode="{29A6F011-57D6-4D7B-A3D6-BFE9B0F94856}" UpgradeCode="{3AB74D92-A52D-4C41-95A4-71BD00881979}" Author="veb86">
+<ApplicationPackage SchemaVersion="1.0" AutodeskProduct="AutoCAD" Name="ANCadXDataLuaWeb"
+  AppVersion="1.0.1" ProductCode="{29A6F011-57D6-4D7B-A3D6-BFE9B0F94856}" UpgradeCode="{3AB74D92-A52D-4C41-95A4-71BD00881979}" Author="veb86">
   <CompanyDetails Name="veb86" Url="https://github.com/veb86/ANCadXDataLuaWeb" />
+  <!-- AutoCAD loads ComponentEntry elements from the bottom up, HTTP first. -->
   <Components>
-    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R23.1" SeriesMax="R24.3" />
-    <ComponentEntry AppName="AcadHttpServer" AppType=".Net" ModuleName="./Contents/AutoCADHttp.dll" LoadOnAutoCADStartup="True" />
-    <ComponentEntry AppName="ANcadXDataLuaWeb" AppType=".Net" ModuleName="./Contents/ANcadXDataLuaWeb.dll" LoadOnAutoCADStartup="True">
-      <Commands GroupName="ANcadXDataLuaWeb">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R23.1" SeriesMax="R23.1" />
+    <ComponentEntry AppName="ANCadXDataLuaWeb" AppType=".Net" ModuleName="./Contents/AutoCAD2020/ANcadXDataLuaWeb.dll" LoadOnAutoCADStartup="True">
+      <Commands GroupName="ANCadXDataLuaWeb">
         <Command Global="XDW_WEB" Local="XDW_WEB" />
         <Command Global="XDW_RELOAD" Local="XDW_RELOAD" />
       </Commands>
     </ComponentEntry>
+    <ComponentEntry AppName="AcadHttpServer" AppType=".Net" ModuleName="./Contents/AutoCAD2020/AutoCADHttp.dll" LoadOnAutoCADStartup="True" />
+  </Components>
+  <Components>
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R24.0" SeriesMax="R24.3" />
+    <ComponentEntry AppName="ANCadXDataLuaWeb" AppType=".Net" ModuleName="./Contents/AutoCAD2021-2024/ANcadXDataLuaWeb.dll" LoadOnAutoCADStartup="True">
+      <Commands GroupName="ANCadXDataLuaWeb">
+        <Command Global="XDW_WEB" Local="XDW_WEB" />
+        <Command Global="XDW_RELOAD" Local="XDW_RELOAD" />
+      </Commands>
+    </ComponentEntry>
+    <ComponentEntry AppName="AcadHttpServer" AppType=".Net" ModuleName="./Contents/AutoCAD2021-2024/AutoCADHttp.dll" LoadOnAutoCADStartup="True" />
   </Components>
 </ApplicationPackage>
