@@ -1,0 +1,7 @@
+.deps/
+bin/
+obj/
+dist/
+node_modules/
+widgets/ancad-web/vendor/
+widgets/_exports/

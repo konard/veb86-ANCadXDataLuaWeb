@@ -1,0 +1,23 @@
+{
+  "format": "BobrovXDATA.schema",
+  "version": 1,
+  "parameters": [
+    {"id":"SYSTEMTYPE","type":"String","caption":"Система"},
+    {"id":"CABLE_Name","type":"String","caption":"Имя кабеля"},
+    {"id":"CABLE_AmountD","type":"CalculatedString","caption":"Длина","format":"@@[geomLength]"},
+    {"id":"SL_Name","type":"String","caption":"Линия"},
+    {"id":"HeadDev","type":"String","caption":"Щит"},
+    {"id":"HeadGroup","type":"String","caption":"Группа"},
+    {"id":"conn","type":"Repeat","caption":"Соединение {n}","fields":{"SL":"SL_Name","HeadDev":"HeadDev","HeadGroup":"HeadGroup"}},
+    {"id":"conn_Feeder","type":"CalculatedString","caption":"Питание","format":"@@[conn_1_HeadDev] / @@[conn_1_HeadGroup]"},
+    {"id":"Label","type":"String","caption":"Обозначение"},
+    {"id":"NMO_Name","type":"CalculatedString","caption":"Объект","format":"@@[Label]"},
+    {"id":"Load","type":"Double","caption":"Нагрузка","editor":{"min":0}},
+    {"id":"ELAmperage","type":"CalculatedString","caption":"Ток","format":"@@[Load]"}
+  ],
+  "templates":[
+    {"id":"Wire","caption":"Кабель","parameters":[{"id":"SYSTEMTYPE","default":"Cable"},"CABLE_Name","CABLE_AmountD","SL_Name"]},
+    {"id":"Route","caption":"Линия","parameters":[{"id":"SYSTEMTYPE","default":"SuperLine"},"SL_Name","HeadDev","HeadGroup"]},
+    {"id":"Unit","caption":"Устройство","parameters":[{"id":"SYSTEMTYPE","default":"Device"},"Label","Load","NMO_Name","ELAmperage","conn","conn_Feeder"]}
+  ]
+}

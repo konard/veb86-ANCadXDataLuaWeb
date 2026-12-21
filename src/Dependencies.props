@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <Palette>$(MSBuildThisFileDirectory)../.deps/acadPaletteSetXDATA/src</Palette>
+    <Server>$(MSBuildThisFileDirectory)../.deps/AcadHttpServer/src/AutoCADHttp</Server>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(Palette)/AcadPaletteSetXData.Core/AcadPaletteSetXData.Core.csproj" />
+    <PackageReference Include="MoonSharp" Version="2.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+</Project>

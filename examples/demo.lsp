@@ -1,0 +1,16 @@
+;; Import examples/schema.json into a blank drawing using VELEC_SCHEMA_IMPORT.
+(defun xdw:line (y length template pairs)
+  (entmakex
+    (list '(0 . "LINE") (list 10 0.0 y 0.0) (list 11 length y 0.0)
+      (list -3 (cons "BobrovXDATA" (append '((1070 . 2) (1000 . "TEMPLATE"))
+        (list (cons 1000 template)) pairs))))))
+(defun c:XDWSAMPLE (/ sel)
+  (regapp "BobrovXDATA")
+  (setq sel (ssadd))
+  (ssadd (xdw:line 0.0 12.5 "Wire" '((1000 . "CABLE_Name") (1000 . "W1") (1000 . "SL_Name") (1000 . "L-1"))) sel)
+  (ssadd (xdw:line 2.0 7.5 "Wire" '((1000 . "CABLE_Name") (1000 . "W1") (1000 . "SL_Name") (1000 . "L-1"))) sel)
+  (ssadd (xdw:line 4.0 20.0 "Route" '((1000 . "SL_Name") (1000 . "L-1") (1000 . "HeadDev") (1000 . "P1") (1000 . "HeadGroup") (1000 . "G1"))) sel)
+  (ssadd (xdw:line 6.0 1.0 "Unit" '((1000 . "Label") (1000 . "M1") (1000 . "Load") (1040 . 12.0)
+      (1000 . "conn_1_SL") (1000 . "L-1") (1000 . "conn_1_HeadDev") (1000 . "P1") (1000 . "conn_1_HeadGroup") (1000 . "G1"))) sel)
+  (sssetfirst nil sel)
+  (princ))

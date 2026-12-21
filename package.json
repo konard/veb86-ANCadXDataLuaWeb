@@ -1,0 +1,9 @@
+{
+  "name": "ancad-xdata-widgets",
+  "private": true,
+  "dependencies": {
+    "jquery": "3.7.1",
+    "jstree": "3.3.17",
+    "tabulator-tables": "6.3.1"
+  }
+}

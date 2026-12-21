@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AutoCADApiVersion Condition="'$(AutoCADApiVersion)' == ''">24.0.0</AutoCADApiVersion>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <Nullable>annotations</Nullable>
+  </PropertyGroup>
+  <Import Project="Dependencies.props" />
+  <ItemGroup>
+    <ProjectReference Include="$(Server)/AutoCADHttp.csproj" Private="false" Condition="'$(AutoCADApiVersion)' == '24.0.0'" />
+    <!-- For compatibility checks, reuse the compiled server without importing its 2021 SDK dependency. -->
+    <Reference Include="AutoCADHttp" HintPath="$(Server)/bin/Release/AutoCADHttp.dll"
+               Private="false" Condition="'$(AutoCADApiVersion)' != '24.0.0'" />
+    <PackageReference Include="AutoCAD.NET" Version="$(AutoCADApiVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.13" GeneratePathProperty="true" />
+    <None Include="$(PkgSQLitePCLRaw_lib_e_sqlite3)/runtimes/win-x64/native/e_sqlite3.dll"
+          Link="runtimes/win-x64/native/e_sqlite3.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(OS)' != 'Windows_NT'" />
+    <!-- The palette exposes the Core project, but its native adapters are internal. -->
+    <Compile Include="$(Palette)/AcadPaletteSetXData.AutoCAD/AutoCadDataReader.cs;
+                      $(Palette)/AcadPaletteSetXData.AutoCAD/AutoCadSchemaNod.cs;
+                      $(Palette)/AcadPaletteSetXData.AutoCAD/AutoCadXDataWriteTransaction.cs" />
+  </ItemGroup>
+</Project>
