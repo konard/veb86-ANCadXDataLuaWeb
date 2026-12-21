@@ -17,8 +17,17 @@ var temp = Directory.CreateTempSubdirectory("ANCad test (x64) ");
 try
 {
     var archive = Path.Combine(temp.FullName, "archive");
-    ZipFile.ExtractToDirectory(zip, archive);
-    var root = Path.Combine(archive, external ? bundle : "AppData/Roaming/" + relative);
+    var prefix = external ? bundle : "AppData/Roaming/" + relative;
+    using (var package = ZipFile.OpenRead(zip))
+    {
+        // Check the exact name even on case-insensitive Windows volumes.
+        Check(package.GetEntry(prefix + "/PackageContents.xml") != null, prefix);
+        foreach (var entry in package.Entries)
+            Check(entry.FullName.StartsWith(prefix + "/", StringComparison.Ordinal) ||
+                (!external && entry.FullName is "INSTALL.md" or "install.cmd" or "uninstall.cmd"), entry.FullName);
+        package.ExtractToDirectory(archive);
+    }
+    var root = Path.Combine(archive, prefix);
     if (!external)
     {
         using var stream = File.OpenRead(zip);
