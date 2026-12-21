@@ -37,7 +37,8 @@ internal sealed class AutoCadDrawing : IDrawing
         else
         {
             var blocks = (BlockTable)tx.GetObject(Db.BlockTableId, OpenMode.ForRead);
-            ids = (BlockTableRecord)tx.GetObject(blocks[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+            var model = (BlockTableRecord)tx.GetObject(blocks[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+            ids = model.Cast<ObjectId>();
         }
 
         IEnumerable<EntityDataSnapshot> ReadObjects()
