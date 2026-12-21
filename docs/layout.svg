@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="372" viewBox="0 0 880 372" role="img" aria-labelledby="title description">
-  <title id="title">ANcadXDataLuaWeb.bundle</title>
+  <title id="title">ANCadXDataLuaWeb.bundle</title>
   <desc id="description">PackageContents.xml загружает сервер и модуль из Contents. Профили лежат отдельно от публичных файлов виджетов.</desc>
   <rect width="880" height="372" fill="#f2f5f8"/>
   <g font-family="Segoe UI, sans-serif" font-size="16" fill="#132d47">
-    <text x="24" y="34" font-size="21" font-weight="bold">ANcadXDataLuaWeb.bundle</text>
+    <text x="24" y="34" font-size="21" font-weight="bold">ANCadXDataLuaWeb.bundle</text>
     <text x="48" y="66">PackageContents.xml</text>
     <text x="48" y="96" font-weight="bold">Contents/</text>
     <path d="M66 103v13h654m-562 0v19m282-19v19m280-19v19" stroke="#587088" stroke-width="2" fill="none"/>
@@ -13,11 +13,11 @@
       <rect x="586" y="135" width="272" height="212" rx="10"/>
     </g>
     <g font-weight="bold" fill="#006f68">
-      <text x="40" y="166">Модули и библиотеки</text>
+      <text x="40" y="166">AutoCAD2020/<tspan x="40" dy="21">AutoCAD2021-2024/</tspan></text>
       <text x="322" y="166">profiles/&lt;id&gt;/</text>
       <text x="604" y="166">widgets/</text>
     </g>
-    <text x="40" y="201">AutoCADHttp.dll<tspan x="40" dy="27">AutoCADHttp.settings.json</tspan><tspan x="40" dy="27">ANcadXDataLuaWeb.dll</tspan><tspan x="40" dy="27">AcadPaletteSetXData.Core.dll</tspan><tspan x="40" dy="27">Lua, SQLite, ClosedXML</tspan></text>
+    <text x="40" y="214">AutoCADHttp.dll<tspan x="40" dy="27">AutoCADHttp.settings.json</tspan><tspan x="40" dy="27">ANcadXDataLuaWeb.dll</tspan><tspan x="40" dy="27">AcadPaletteSetXData.Core.dll</tspan><tspan x="40" dy="27">Lua, SQLite, ClosedXML</tspan></text>
     <text x="322" y="201">profile.json<tspan x="322" dy="27">pipeline.lua</tspan><tspan x="322" dy="27">formulas.lua</tspan><tspan x="322" dy="27">catalog.sqlite</tspan><tspan x="322" dy="27">template.xlsx</tspan></text>
     <text x="604" y="201">ancad-web/<tspan x="624" dy="27">index.html, app.js, app.css</tspan><tspan x="624" dy="27">vendor/</tspan><tspan x="624" dy="27">profiles/&lt;id&gt;/</tspan><tspan x="604" dy="27">_exports/*.xlsx</tspan></text>
   </g>
