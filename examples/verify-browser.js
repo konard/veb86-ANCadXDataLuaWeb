@@ -1,0 +1,47 @@
+// Playwright MCP browser_run_code_unsafe, with the Workbench URL open on a fresh instance.
+async page => {
+  page.setDefaultTimeout(5000);
+  const wait = text => page.locator("#status").filter({hasText: text}).waitFor();
+  const click = selector => page.locator(selector).click();
+  const assert = (ok, message) => { if (!ok) throw Error(message); };
+  const cell = page.locator(".tabulator-cell.editable").first();
+  await page.reload();
+  await click("#sync");
+  await wait("Данные прочитаны");
+  assert(await page.locator(".tabulator-row").count() === 8, "eight cable groups");
+  await cell.click();
+  await wait("Выделено в DWG · 2");
+  await cell.dblclick();
+  await cell.locator("input").fill("КЛ-11");
+  await page.keyboard.press("Enter");
+  await wait("Изменений в памяти · 2");
+  assert(await cell.textContent() === "КЛ-11", "edited cell");
+  await page.locator("#search").fill("КЛ-11");
+  await page.locator("#tree").getByText("КЛ-11", {exact: true}).click();
+  await wait("Выделено в DWG · 2");
+  await page.locator("#tabs button").last().click();
+  await page.locator(".tabulator-col").first().waitFor();
+  assert(await page.locator(".tabulator-col").count() === 4, "device columns");
+  const download = page.waitForEvent("download");
+  await click("#export");
+  assert((await download).suggestedFilename().endsWith(".xlsx"), "download");
+  await click("#save");
+  await wait("Сохранён снимок");
+  await page.selectOption("#profile", "inventory");
+  await click("[data-scope=selection]");
+  await click("#sync");
+  await wait("Данные прочитаны");
+  await page.locator(".tabulator-row").first().waitFor();
+  assert(await page.locator(".tabulator-row").count() === 2, "selection scope");
+  await page.selectOption("#profile", "electrical");
+  await click("#write");
+  await wait("Записано объектов · 2");
+  assert(await page.locator("#write").isDisabled(), "clear pending count");
+  await page.locator("#tabs button").first().click();
+  await click("#sync");
+  await wait("Данные прочитаны");
+  assert(await cell.textContent() === "КЛ-11", "write and re-read");
+  await page.setViewportSize({width: 390, height: 844});
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "mobile width");
+  return "OK";
+}

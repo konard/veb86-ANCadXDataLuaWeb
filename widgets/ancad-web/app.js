@@ -114,7 +114,9 @@ function render() {
     text: node.text, data: node.handles, state: {opened: depth === 0 || (depth === 1 && i === 0)},
     children: nodes(node.children || [], depth + 1)
   }));
-  tree.off("select_node.jstree").jstree({core: {data: nodes(view?.ui.tree || []), force_text: true, multiple: false,
+  tree.off("select_node.jstree").one("ready.jstree", () => {
+    if ($("#search").val()) $("#search").trigger("input");
+  }).jstree({core: {data: nodes(view?.ui.tree || []), force_text: true, multiple: false,
     themes: {dots: false}}, plugins: ["search", "wholerow"], search: {show_only_matches: true}})
     .on("select_node.jstree", (_, info) => select(info.node.data));
   const diagnostics = view?.ui.diagnostics || [];
