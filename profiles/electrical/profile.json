@@ -1,0 +1,4 @@
+{
+  "title": "Электрика",
+  "systemTypes": ["Device", "Cable", "SuperLine"]
+}
