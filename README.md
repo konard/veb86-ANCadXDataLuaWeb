@@ -1,34 +1,51 @@
-# ANcadXDataLuaWeb
+# ANCadXDataLuaWeb
 
 Плагин для AutoCAD 2020–2024 под Windows x64, .NET Framework 4.8. Команда `XDW_WEB` открывает в браузере данные BobrovXDATA v2 из модели или выделения. Профиль определяет фильтр, расчёты, связи, редактируемые поля и шаблон отчёта. Изменения попадают в чертёж только по кнопке «Записать в DWG».
 
 ![Электрика, два участка кабеля и две ожидающие записи](docs/screenshots/electrical.png)
 
+## Ручная установка без прав администратора
+
+1. Скачайте `ANCadXDataLuaWeb-manual-install-v<версия>.zip` из [выпусков](https://github.com/veb86/ANCadXDataLuaWeb/releases). Внутри есть готовые DLL, два профиля, локальный веб-интерфейс и [инструкция INSTALL.md](installer_manual/INSTALL.md). Отдельно собирать проект не нужно.
+2. Закройте AutoCAD. Если у вас уже установлен отдельный AcadHttpServer, исключите одновременную загрузку двух копий или используйте [сборку с внешним сервером](#сборка). Для обновления сначала перенесите старый пакет с вашими профилями за пределы `ApplicationPlugins`.
+3. Распакуйте ZIP. Скопируйте папку `ANCadXDataLuaWeb.bundle` из `AppData\Roaming\Autodesk\ApplicationPlugins` в `%APPDATA%\Autodesk\ApplicationPlugins`. Можно также выполнить `install.cmd` из распакованного архива. Все файлы устанавливаются в профиль текущего пользователя.
+4. Убедитесь, что есть файл `%APPDATA%\Autodesk\ApplicationPlugins\ANCadXDataLuaWeb.bundle\PackageContents.xml`. Запустите AutoCAD 2020–2024. Плагин загружается автоматически. Откройте чертёж и выполните `XDW_WEB`.
+
+Для удаления закройте AutoCAD, сохраните нужные профили и выгрузки, затем удалите папку пакета или запустите `uninstall.cmd`.
+
 ## Сборка
 
-Понадобятся Git, Python 3, .NET SDK 10 и npm. Выполните в корне репозитория.
+Для сборки из исходников понадобятся Git, Python 3.11+, .NET SDK 10 и npm. Выполните в корне репозитория.
 
 ```sh
 python dependencies.py
 npm ci --ignore-scripts
-dotnet build src -c Release
+dotnet build src -c Release -p:UseInstalledAcad=false -p:AutoCADApiVersion=23.1.0
+dotnet build src -c Release -p:UseInstalledAcad=false
 python package.py
+dotnet run --file examples/verify-package.cs
 ```
 
-Архив `dist/ANcadXDataLuaWeb.bundle.zip` содержит каталог `ANcadXDataLuaWeb.bundle`. Скрипт сборки пересоздаёт этот каталог в `dist`. Храните свои профили в исходном каталоге `profiles`. SDK Autodesk нужен только при компиляции. При работе используются DLL из AutoCAD.
+Скрипт пересоздаёт `dist/ANCadXDataLuaWeb.bundle` и упаковывает его в обычный `dist/ANCadXDataLuaWeb.bundle.zip` и архив ручной установки. Храните свои профили в исходном каталоге `profiles`. [Проверка архива](examples/verify-package.cs) сверяет SHA-256, манифест, версии сборок и состав пакета. В Windows она также проверяет установку и удаление во временном профиле.
+
+[Таблица совместимости Autodesk](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-Customization/files/GUID-A6C680F2-DE2E-418A-A182-E4884073338A.htm) определяет выбор SDK. Для AutoCAD 2020 (R23.1) оба модуля собраны с API 23.1, для 2021–2024 (R24.0–R24.3) с API 24.0. Библиотеки Autodesk предоставляет сам AutoCAD. Обе сборки используют общие `Contents/profiles` и `Contents/widgets`.
 
 - [AcadHttpServer](https://github.com/veb86/AcadHttpServer/tree/68d45d20f120cb92a0eceecb578943b472d39039) обслуживает HTTP, виджеты и очередь IPC. Базовая поставка включает сервер и настройки для свободного порта на 127.0.0.1.
 - [acadPaletteSetXDATA](https://github.com/veb86/acadPaletteSetXDATA/tree/697ee2f43676df1d6917248c39543581901a6fe0) выпускает палитру со встроенным ядром. Сборка создаёт отдельную `AcadPaletteSetXData.Core.dll` из проекта Core и подключает три исходных файла внутренних адаптеров AutoCAD из той же ревизии. Их пути указаны в [проекте](src/ANcadXDataLuaWeb.csproj). Устанавливать палитру для работы с готовым чертежом необязательно.
 - Виджет использует локальные jQuery, jsTree и Tabulator из `package-lock.json`. Lua, SQLite и ClosedXML работают без установки Lua, SQLite или Excel на машине пользователя.
 
-## Установка и работа
+Для внешнего AcadHttpServer вместо последнего шага упаковки выполните `python package.py --external-http`, затем `dotnet run --file examples/verify-package.cs -- --external-http`. Установите обычный `dist/ANCadXDataLuaWeb.bundle.zip` без встроенного сервера. Нужна версия сервера с `POST /rpc`, `ListeningPort` и `WidgetsDirectory` (v0.0.10). Загрузите её до плагина. Скопируйте `Contents/widgets/ancad-web` в `widgetsDirectory` сервера и дайте пользователю право записи в `widgetsDirectory/_exports`. Используйте адрес 127.0.0.1. При изменении настроек выполните `HTTPSTOP`.
 
-1. Закройте AutoCAD. Распакуйте каталог `ANcadXDataLuaWeb.bundle` в `%APPDATA%\Autodesk\ApplicationPlugins`. Убедитесь, что `PackageContents.xml` лежит прямо в корне пакета.
-2. Если AcadHttpServer уже установлен, **вместо обычной сборки пакета** выполните `python package.py --external-http`. Нужна версия с `POST /rpc`, `ListeningPort` и `WidgetsDirectory` (v0.0.10). Загрузите её до плагина. Скопируйте `Contents/widgets/ancad-web` в `widgetsDirectory` сервера и дайте пользователю право записи в `widgetsDirectory/_exports`. Используйте адрес 127.0.0.1. При изменении настроек выполните `HTTPSTOP`.
-3. Откройте чертёж со схемой в NOD/VELEC. Выполните `XDW_WEB`. Плагин запустит сервер, если он остановлен, и откроет `http://127.0.0.1:<port>/widgets/ancad-web/index.html`. Текущий порт показывает `HTTPSTATUS`.
-4. Выберите профиль и область, затем нажмите «Прочитать DWG». Щелчок по строке или узлу дерева выделит связанные примитивы с увеличением. Двойной щелчок по ячейке с карандашом открывает редактор. Нажмите Enter для пересчёта в памяти.
-5. «Снимок» сохраняет состояние вместе с ожидающими изменениями в `Документы/ANcadXDataLuaWeb/snapshots`. «Excel» заполняет лист текущей таблицы в копии шаблона и скачивает её. Файлы в `widgets/_exports` остаются доступны локальным клиентам сервера до удаления.
-6. «Записать в DWG» применяет весь список изменений одной операцией. При ошибке проверки список сохраняется для исправления. После внешних изменений, Undo или смены документа заново прочитайте DWG. Повторное чтение заменяет данные текущего профиля. При закрытии документа его сеансы удаляются.
+## Выпуск
+
+Для нового выпуска увеличьте `Version` в [проекте](src/ANcadXDataLuaWeb.csproj) в формате `X.Y.Z`. [GitHub Actions](.github/workflows/release.yml) проверяет обе сборки и варианты упаковки на Windows. В каждом успешном запуске доступен артефакт `manual-install`. После слияния в `main` workflow публикует выпуск `vX.Y.Z` с архивом ручной установки и файлом `release-manifest.txt` (SHA-256). Повторная сборка той же версии не заменяет опубликованные файлы. Также поддерживаются ручной запуск на `main` и отправка тега `vX.Y.Z`, совпадающего с версией проекта.
+
+## Работа
+
+1. Откройте чертёж со схемой в NOD/VELEC. Выполните `XDW_WEB`. Плагин запустит сервер, если он остановлен, и откроет `http://127.0.0.1:<port>/widgets/ancad-web/index.html`. Текущий порт показывает `HTTPSTATUS`.
+2. Выберите профиль и область, затем нажмите «Прочитать DWG». Щелчок по строке или узлу дерева выделит связанные примитивы с увеличением. Двойной щелчок по ячейке с карандашом открывает редактор. Нажмите Enter для пересчёта в памяти.
+3. «Снимок» сохраняет состояние вместе с ожидающими изменениями в `Документы/ANcadXDataLuaWeb/snapshots`. «Excel» заполняет лист текущей таблицы в копии шаблона и скачивает её. Файлы в `widgets/_exports` остаются доступны локальным клиентам сервера до удаления.
+4. «Записать в DWG» применяет весь список изменений одной операцией. При ошибке проверки список сохраняется для исправления. После внешних изменений, Undo или смены документа заново прочитайте DWG. Повторное чтение заменяет данные текущего профиля. При закрытии документа его сеансы удаляются.
 
 Скрипты и справочник перечитываются при изменении времени записи. `XDW_RELOAD` сбрасывает оба кэша всех профилей, сохраняя текущие сеансы. Новые правила применятся при следующем пересчёте. После изменения фильтра перечитайте чертёж.
 
@@ -54,7 +71,7 @@ dotnet run --project examples/Workbench
 
 - `lua examples/portable.lua` проверяет те же Lua-файлы без .NET.
 - `dotnet run --project examples/Workbench -- --templates` пересоздаёт оба демонстрационных шаблона и перезаписывает их.
-- Для проверки компиляции сначала соберите Release обычным способом. Затем выполните `dotnet build src -c Release -p:AutoCADApiVersion=23.1.0`. Для 2020–2024 используются версии `23.1.0`, `24.0.0`, `24.1.51000`, `24.2.0` и `24.3.0`. Перед упаковкой повторите обычную сборку.
+- Для дополнительной проверки компиляции с SDK 2022–2024 используйте `dotnet build src -c Release -p:UseInstalledAcad=false -p:AutoCADApiVersion=24.1.51000`. Для 2023 и 2024 укажите `24.2.0` и `24.3.0` соответственно.
 
 ## Проверка в AutoCAD
 

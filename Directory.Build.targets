@@ -1,0 +1,7 @@
+<Project>
+  <!-- The pinned HTTP project hardcodes the 2021 SDK. Build it against the
+       same SDK as the plugin when -p:AutoCADApiVersion is supplied. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'AutoCADHttp' and '$(AutoCADApiVersion)' != ''">
+    <PackageReference Update="AutoCAD.NET;AutoCAD.NET.Core;AutoCAD.NET.Model" Version="$(AutoCADApiVersion)" />
+  </ItemGroup>
+</Project>

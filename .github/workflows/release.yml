@@ -1,0 +1,101 @@
+name: Build and release
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: AutoCAD 2020–2024 manual installation
+    runs-on: windows-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Read and validate release version
+        id: version
+        run: |
+          $version = python package.py --version
+          if ($LASTEXITCODE -ne 0) { throw "Cannot read project version" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Use tag v$version or update Version in src/ANcadXDataLuaWeb.csproj"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - run: python dependencies.py
+      - run: npm ci --ignore-scripts
+      - name: Build AutoCAD 2020
+        run: dotnet build src -c Release -p:UseInstalledAcad=false -p:AutoCADApiVersion=23.1.0
+      - name: Build AutoCAD 2021–2024
+        run: dotnet build src -c Release -p:UseInstalledAcad=false
+      - name: Check external server option
+        run: |
+          python package.py --external-http
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --file examples/verify-package.cs -- --external-http
+      - run: python package.py
+      - name: Check release ZIP and test install and uninstall in temporary APPDATA
+        run: dotnet run --file examples/verify-package.cs
+        timeout-minutes: 3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: manual-install
+          path: |
+            dist/ANCadXDataLuaWeb-manual-install-v${{ steps.version.outputs.version }}.zip
+            dist/release-manifest.txt
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.ref_type == 'tag')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency: release-${{ needs.build.outputs.version }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: manual-install
+      - name: Publish verified ZIP once per version
+        run: |
+          sha256sum --check --strict release-manifest.txt
+          archive="ANCadXDataLuaWeb-manual-install-$TAG.zip"
+          if gh release view "$TAG" --json assets > existing.json; then
+            jq -e --arg zip "$archive" 'any(.assets[]; .name == $zip)' existing.json
+            echo "Already published $TAG. Bump Version in src/ANcadXDataLuaWeb.csproj for a new release."
+            exit 0
+          fi
+          cat > notes.md <<EOF_NOTES
+          Скачайте **$archive** для ручной установки без прав администратора (Windows x64, .NET Framework 4.8).
+          Закройте AutoCAD и распакуйте ZIP. Скопируйте папку \`ANCadXDataLuaWeb.bundle\` из \`AppData\\Roaming\\Autodesk\\ApplicationPlugins\` в \`%APPDATA%\\Autodesk\\ApplicationPlugins\` или запустите \`install.cmd\`.
+          При следующем запуске AutoCAD 2020–2024 загрузит плагин автоматически. Выполните \`XDW_WEB\`.
+          Инструкция и порядок обновления есть в \`INSTALL.md\` внутри архива. Контрольная сумма SHA-256 приведена в \`release-manifest.txt\`.
+          EOF_NOTES
+          gh release create "$TAG" "$archive" release-manifest.txt --target "$GITHUB_SHA" \
+            --title "ANCadXDataLuaWeb $TAG — AutoCAD 2020–2024" --notes-file notes.md
