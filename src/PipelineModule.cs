@@ -15,7 +15,8 @@ internal sealed class Profile
     public string Title { get; }
     public string Directory { get; }
     public ISet<string> SystemTypes { get; }
-    public bool HasWidget => File.Exists(Path.Combine(Directory, "widgets", "index.html"));
+    public bool HasWidget(string widgets) => widgets != null &&
+        File.Exists(Path.Combine(widgets, "ancad-web", "profiles", Id, "index.html"));
 
     public Profile(string path)
     {
@@ -35,13 +36,12 @@ internal sealed class SessionState
     public JObject Data { get; private set; }
     public JArray Updates => (JArray)Data["updates"];
 
-    public SessionState(JArray entities, JObject result)
+    public SessionState(JArray entities)
     {
         handles = new HashSet<string>(entities.Select(e => (string)e["handle"]));
-        Set(result);
     }
 
-    public void Set(JObject result)
+    public IpcMessage Publish(string requestId, JObject result)
     {
         if (!(result["ui"] is JObject ui) || !(ui["tables"] is JArray)
             || !(ui["tree"] is JArray) || !(ui["diagnostics"] is JArray)
@@ -51,10 +51,13 @@ internal sealed class SessionState
             if (!handles.Contains((string)update["handle"]) || string.IsNullOrEmpty((string)update["id"]) ||
                 !(update["value"] is JValue scalar) || scalar.Value == null)
                 throw new InvalidDataException("Lua — проверьте handle, id и value в updates.");
+        // The server checks nesting and byte limits during response creation. A rejected
+        // response must never replace the state the browser last saw.
+        var response = IpcMessage.CreateResponse(requestId,
+            JsonConvert.SerializeObject(new { ui, pendingUpdatesCount = updates.Count, session = Id }));
         Data = result;
+        return response;
     }
-
-    public object Response() => new { ui = Data["ui"], pendingUpdatesCount = Updates.Count, session = Id };
 }
 
 // AcadHttpServer dispatches all commands sequentially on Application.Idle.
@@ -106,8 +109,7 @@ internal sealed class PipelineModule : IDisposable
         try
         {
             using var reader = new JsonTextReader(new StringReader(request.ParametersJson)) { DateParseHandling = DateParseHandling.None };
-            var result = Execute(request.Command.ToUpperInvariant(), JObject.Load(reader));
-            return IpcMessage.CreateResponse(request.Id, JsonConvert.SerializeObject(result));
+            return Execute(request.Id, request.Command.ToUpperInvariant(), JObject.Load(reader));
         }
         catch (Exception error)
         {
@@ -115,10 +117,11 @@ internal sealed class PipelineModule : IDisposable
         }
     }
 
-    private object Execute(string command, JObject args)
+    private IpcMessage Execute(string requestId, string command, JObject args)
     {
+        IpcMessage Reply(object result) => IpcMessage.CreateResponse(requestId, JsonConvert.SerializeObject(result));
         if (command == "XDW_GET_PROFILES")
-            return new { profiles = Profiles().Select(p => new { id = p.Id, title = p.Title, widget = p.HasWidget }) };
+            return Reply(new { profiles = Profiles().Select(p => new { id = p.Id, title = p.Title, widget = p.HasWidget(ipc.WidgetsDirectory) }) });
 
         var drawing = active();
         string token = (string)args["session"];
@@ -127,7 +130,7 @@ internal sealed class PipelineModule : IDisposable
             if (token != null && !sessions.Any(pair => pair.Key.Document == drawing.Document && pair.Value.Id == token))
                 throw StaleSession();
             var handles = args["handles"] as JArray ?? throw new ArgumentException("Ожидается массив handles.");
-            return new { selected = drawing.Select(handles.Values<string>().ToArray(), (bool?)args["zoom"] ?? false) };
+            return Reply(new { selected = drawing.Select(handles.Values<string>().ToArray(), (bool?)args["zoom"] ?? false) });
         }
 
         var profile = Profiles().SingleOrDefault(p => p.Id == (string)args["profile"])
@@ -140,10 +143,8 @@ internal sealed class PipelineModule : IDisposable
             var entities = drawing.Read(scope, profile.SystemTypes);
             var context = new JObject { ["profile"] = profile.Id, ["scope"] = scope };
             var data = lua.Run(profile.Directory, catalogs.Get(profile.Directory), entities, context);
-            var fresh = new SessionState(entities, data);
-            var response = fresh.Response();
-            // The IPC layer checks envelope size. Keep the previous session if the response will not fit.
-            IpcMessage.CreateResponse("sync", JsonConvert.SerializeObject(response));
+            var fresh = new SessionState(entities);
+            var response = fresh.Publish(requestId, data);
             sessions[key] = fresh;
             return response;
         }
@@ -154,20 +155,19 @@ internal sealed class PipelineModule : IDisposable
             case "XDW_UPDATE_STATE":
                 var change = new JObject { ["entityId"] = args["entityId"], ["field"] = args["field"], ["value"] = args["value"] };
                 var updated = lua.Edit(profile.Directory, catalogs.Get(profile.Directory), state.Data, change);
-                state.Set(updated);
-                return state.Response();
+                return state.Publish(requestId, updated);
             case "XDW_WRITE_TO_DWG":
                 try
                 {
                     var count = drawing.Write(state.Updates);
                     state.Updates.Clear();
-                    return new { updatedEntities = count, errors = Array.Empty<string>() };
+                    return Reply(new { updatedEntities = count, errors = Array.Empty<string>() });
                 }
-                catch (Exception ex) { return new { updatedEntities = 0, errors = new[] { ex.Message } }; }
+                catch (Exception ex) { return Reply(new { updatedEntities = 0, errors = new[] { ex.Message } }); }
             case "XDW_EXPORT_XLSX":
-                return new { downloadUrl = Storage.Export(ipc.WidgetsDirectory, profile, state.Data, (string)args["sheet"]) };
+                return Reply(new { downloadUrl = Storage.Export(ipc.WidgetsDirectory, profile, state.Data, (string)args["sheet"]) });
             case "XDW_SAVE_SNAPSHOT":
-                return new { saved = true, path = Storage.Snapshot(storage, (string)args["path"], profile.Id, state.Data) };
+                return Reply(new { saved = true, path = Storage.Snapshot(storage, (string)args["path"], profile.Id, state.Data) });
             default: throw new ArgumentException(command);
         }
     }

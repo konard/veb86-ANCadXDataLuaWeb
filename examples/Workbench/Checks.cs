@@ -4,6 +4,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
+using AcadPaletteSetXData.Core;
 using ANcadXDataLuaWeb;
 using ClosedXML.Excel;
 using Microsoft.Data.Sqlite;
@@ -24,10 +25,11 @@ static class Checks
         using var client = new HttpClient { BaseAddress = new Uri(root) };
         async Task<JToken> Rpc(string command, object parameters, string error = null)
         {
-            var body = new { id = "test", type = "command", command = "XDW_" + command, parameters };
+            var body = new { id = Guid.NewGuid().ToString("N"), type = "command", command = "XDW_" + command, parameters };
             using var response = await client.PostAsync("rpc",
                 new StringContent(JsonConvert.SerializeObject(body), Encoding.UTF8, "application/json"));
             var reply = JObject.Parse(await response.Content.ReadAsStringAsync());
+            if ((string)reply["id"] != body.id) throw new Exception("Wrong response id");
             if (error != null)
             {
                 var message = (string)reply["error"]?["code"] ?? "";
@@ -74,10 +76,18 @@ static class Checks
         File.SetLastWriteTimeUtc(script, DateTime.UtcNow.AddMinutes(-1));
         await Rpc("UPDATE_STATE", edit, "formulas.lua:(2,");
         File.WriteAllText(script, original + "\nfunction catalog_mark() return 'hot' end");
+        var hotStamp = DateTime.UtcNow.AddMinutes(-3);
+        File.SetLastWriteTimeUtc(script, hotStamp);
         result = await Rpc("UPDATE_STATE", edit);
         Check((string)result["ui"]["tables"][0]["rows"][0]["mark"] == "hot", "Lua hot reload");
         File.WriteAllText(script, original);
+        File.SetLastWriteTimeUtc(script, hotStamp);
+        result = await Rpc("UPDATE_STATE", edit);
+        Check((string)result["ui"]["tables"][0]["rows"][0]["mark"] == "hot", "Lua timestamp cache");
+        module.Reload();
         var db = Path.Combine(data, profile, "catalog.sqlite");
+        result = await Rpc("UPDATE_STATE", edit);
+        Check((string)result["ui"]["tables"][0]["rows"][0]["mark"] == "Кабель Б", "forced reload");
         using (var connection = CatalogProvider.Open(db, SqliteOpenMode.ReadWrite))
         using (var sql = connection.CreateCommand())
         {
@@ -87,6 +97,19 @@ static class Checks
         File.SetLastWriteTimeUtc(db, DateTime.UtcNow.AddMinutes(-2));
         result = await Rpc("UPDATE_STATE", edit);
         Check((string)result["ui"]["tables"][0]["rows"][0]["mark"] == "new", "catalog hot reload");
+        var pipeline = Path.Combine(data, profile, "pipeline.lua");
+        var savedPipeline = File.ReadAllText(pipeline);
+        File.AppendAllText(pipeline, @"
+function on_cell_edited(state)
+    state.updates = {}
+    local node = {}
+    for i = 1, 17 do node = {children = {node}} end
+    state.ui.tree = {node}
+    return state
+end");
+        module.Reload();
+        await Rpc("UPDATE_STATE", edit, "nesting");
+        File.WriteAllText(pipeline, savedPipeline);
         module.Reload();
 
         var url = (string)(await Rpc("EXPORT_XLSX", new { profile, sheet = "cables" }))["downloadUrl"];
@@ -104,7 +127,7 @@ static class Checks
         {
             sql.CommandText = "SELECT state FROM snapshot";
             var state = JObject.Parse((string)sql.ExecuteScalar());
-            Check(state["entities"].Count() == 4 && state["updates"].Count() == 2, "snapshot and pending changes");
+            Check(state["entities"].Count() == 4 && state["updates"].Count() == 2, "snapshot preserves updates after rejected edit");
         }
 
         foreach (object value in new object[] { new string('я', 128), false })
@@ -119,6 +142,15 @@ static class Checks
             }
             catch (InvalidOperationException) { Check(drawing.Writes == 0, "batch preflight before write"); }
         }
+        var before = drawing.Objects[group[1]];
+        var padding = Enumerable.Range(1, 65).Select(_ => new DataValue(1000, new string('x', 250)));
+        drawing.Objects[group[1]] = new EntityDataSnapshot(before.Handle, before.EntityType,
+            before.XData.Append(new DataValue(1001, "OtherApp")).Concat(padding).ToArray(), before.Records);
+        await Rpc("UPDATE_STATE", new { profile, edit.entityId, edit.field, value = new string('a', 200) });
+        var failed = await Rpc("WRITE_TO_DWG", new { profile });
+        Check(failed["errors"].Single().ToString().Contains("16383") && drawing.Writes == 0, "16 KB limit across RegApps");
+        drawing.Objects[group[1]] = before;
+        await Rpc("UPDATE_STATE", edit);
         var written = await Rpc("WRITE_TO_DWG", new { profile, session = token });
         Check((int)written["updatedEntities"] == 2 && drawing.Commits == 1, "one commit");
         Check((int)(await Rpc("WRITE_TO_DWG", new { profile }))["updatedEntities"] == 0 && drawing.Commits == 1,

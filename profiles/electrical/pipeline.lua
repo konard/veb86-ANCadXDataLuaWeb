@@ -8,7 +8,7 @@ local function calculate(state, catalog)
     end
     for _, e in ipairs(state.entities) do
         local p = e.props
-        for _, warning in ipairs(e.warnings) do
+        for _, warning in ipairs(e.warnings or {}) do
             diagnostics[#diagnostics + 1] = e.handle .. " · " .. warning
         end
         local name = p.NMO_Name or e.handle

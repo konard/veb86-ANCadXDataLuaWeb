@@ -101,12 +101,13 @@ internal sealed class LuaPipelineHost
                     return new JValue(value.Number);
                 case DataType.Table:
                     var table = value.Table;
-                    if (table.Length > 0 || (!maps.Contains(table) && !table.Pairs.Any()))
+                    var length = table.Length;
+                    if (length > 0 || (!maps.Contains(table) && !table.Pairs.Any()))
                     {
-                        if (table.Pairs.Count() != table.Length)
+                        if (table.Pairs.Count() != length)
                             throw new InvalidDataException("Lua — ожидается последовательный массив.");
                         var array = new JArray();
-                        for (int i = 1; i <= table.Length; i++) array.Add(Export(table.Get(i), depth + 1));
+                        for (int i = 1; i <= length; i++) array.Add(Export(table.Get(i), depth + 1));
                         return array;
                     }
                     var result = new JObject();

@@ -120,10 +120,17 @@ internal static class Storage
             }
             row++;
         }
-        using var output = File.Open(path, FileMode.CreateNew, FileAccess.ReadWrite);
-        book.SaveAs(output);
-        if (output.Length > 8 * 1024 * 1024)
-            throw new IOException("Файл превышает лимит AcadHttpServer (8 МБ).");
+        var output = File.Open(path, FileMode.CreateNew, FileAccess.ReadWrite);
+        try
+        {
+            using (output)
+            {
+                book.SaveAs(output);
+                if (output.Length > 8 * 1024 * 1024)
+                    throw new IOException("Файл превышает лимит AcadHttpServer (8 МБ).");
+            }
+        }
+        catch { File.Delete(path); throw; }
         return "/widgets/_exports/" + file;
     }
 }
