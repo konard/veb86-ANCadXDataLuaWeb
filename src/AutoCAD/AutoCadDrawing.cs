@@ -89,17 +89,22 @@ internal sealed class AutoCadDrawing : IDrawing
         using var locked = document.LockDocument();
         var ids = handles.Select(Resolve).Distinct().ToArray();
         Extents3d? bounds = null;
+        var showModel = zoom && !Db.TileMode && ids.Length != 0;
         using (var tx = Db.TransactionManager.StartOpenCloseTransaction())
         {
+            var model = showModel ? ((BlockTable)tx.GetObject(Db.BlockTableId, OpenMode.ForRead))
+                [BlockTableRecord.ModelSpace] : ObjectId.Null;
             foreach (var id in ids)
             {
                 if (!(tx.GetObject(id, OpenMode.ForRead) is Entity entity))
                     throw new InvalidOperationException("Объект не является примитивом.");
+                showModel &= entity.OwnerId == model;
                 if (!zoom || !(entity.Bounds is Extents3d extents)) continue;
                 if (bounds.HasValue) extents.AddExtents(bounds.Value);
                 bounds = extents;
             }
         }
+        if (showModel) LayoutManager.Current.CurrentLayout = "Model";
         if (bounds.HasValue) Zoom(bounds.Value);
         editor.SetImpliedSelection(ids);
         editor.UpdateScreen();
