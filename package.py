@@ -52,3 +52,4 @@ for path in Path("profiles").iterdir():
     if (path / "widgets").is_dir():
         shutil.copytree(path / "widgets", web / "profiles" / path.name)
 print(bundle)
+print(shutil.make_archive(str(bundle), "zip", bundle.parent, bundle.name))
