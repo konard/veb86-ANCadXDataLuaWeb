@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import subprocess
 import xml.etree.ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -18,7 +19,7 @@ parser.add_argument("--external-http", action="store_true", help="only build the
 args = parser.parse_args()
 
 vendor = Path("widgets/ancad-web/vendor")
-vendor.mkdir(exist_ok=True)
+vendor.mkdir(parents=True, exist_ok=True)
 for package, files in {
     "jquery": ["dist/jquery.min.js", "LICENSE.txt"],
     "tabulator-tables": ["dist/js/tabulator.min.js", "dist/css/tabulator.min.css", "LICENSE"],
@@ -30,6 +31,9 @@ for package, files in {
         name = package + ".LICENSE.txt" if file.startswith("LICENSE") else Path(file).name
         shutil.copyfile(Path("node_modules", package, file), vendor / name)
 
+subprocess.run(["node", "node_modules/vite/bin/vite.js", "build", "web/app"], check=True)
+widget = Path("web/widgets/ancad-web")
+shutil.copytree("catalog/graphics", widget / "catalog-assets")
 if args.widgets:
     sys.exit()
 
@@ -54,7 +58,7 @@ for folder, output in {
             continue
         shutil.copy(dll, target)
     required = ["ANcadXDataLuaWeb", "AcadPaletteSetXData.Core", "MoonSharp.Interpreter",
-                "Microsoft.Data.Sqlite", "ClosedXML"]
+                "Microsoft.Data.Sqlite", "ClosedXML", "ANcad.Shared", "ANcad.Catalog"]
     if not args.external_http:
         required.append("AutoCADHttp")
         shutil.copy("bundle/AutoCADHttp.settings.json", target)
@@ -67,7 +71,9 @@ for folder, output in {
 
 manifest.write(bundle / "PackageContents.xml", encoding="utf-8", xml_declaration=True)
 web = contents / "widgets/ancad-web"
-shutil.copytree("widgets/ancad-web", web)
+shutil.copytree(widget, web)
+shutil.copy("BDNEW_ZCAD_v2.sqlite", contents)
+shutil.copytree("catalog/graphics", contents / "catalog/graphics")
 for path in Path("profiles").iterdir():
     if not path.is_dir():
         continue
@@ -75,7 +81,11 @@ for path in Path("profiles").iterdir():
     if (path / "widgets").is_dir():
         shutil.copytree(path / "widgets", web / "profiles" / path.name)
 print(bundle)
-print(shutil.make_archive(str(bundle), "zip", bundle.parent, bundle.name))
+plain = Path(shutil.make_archive(str(bundle), "zip", bundle.parent, bundle.name))
+external = bundle.parent / f"ANCadXDataLuaWeb-external-http-v{version}.zip"
+if args.external_http:
+    shutil.copyfile(plain, external)
+print(plain)
 
 if not args.external_http:
     archive = bundle.parent / f"ANCadXDataLuaWeb-manual-install-v{version}.zip"
@@ -86,7 +96,10 @@ if not args.external_http:
         for path in sorted(bundle.rglob("*")):
             if path.is_file():
                 package.write(path, plugins / path.relative_to(bundle.parent))
-    with archive.open("rb") as file:
-        digest = hashlib.file_digest(file, "sha256").hexdigest()
-    (bundle.parent / "release-manifest.txt").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+    with (bundle.parent / "release-manifest.txt").open("w", encoding="ascii", newline="\n") as manifest:
+        for artifact in [archive, external]:
+            if artifact.exists():
+                with artifact.open("rb") as file:
+                    digest = hashlib.file_digest(file, "sha256").hexdigest()
+                manifest.write(f"{digest}  {artifact.name}\n")
     print(archive)

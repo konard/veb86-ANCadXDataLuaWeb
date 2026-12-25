@@ -30,7 +30,7 @@ if (args.Length == 1 && args[0] == "--templates")
 bool test = args.Length == 1 && args[0] == "--test";
 var data = test ? Directory.CreateTempSubdirectory("xdw-").FullName : Path.GetFullPath("examples/Workbench/bin/demo");
 var profiles = Path.GetFullPath("profiles");
-var widgets = Path.GetFullPath("widgets");
+var widgets = Path.GetFullPath("web/widgets");
 if (test)
 {
     widgets = Path.Combine(data, "widgets");
