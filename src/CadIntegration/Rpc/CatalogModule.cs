@@ -70,12 +70,12 @@ internal sealed class CatalogModule : IDisposable
                 return new { paths = catalog.ListDatabases(), activePath = catalog.ActivePath,
                     profiles = Directory.GetDirectories(profiles).Where(p => File.Exists(Path.Combine(p, "map_catalog.lua")))
                         .Select(Path.GetFileName).OrderBy(p => p) };
-            case "CATALOG.GET_TREE": return catalog.Tree();
+            case "CATALOG.GET_TREE": return new { categories = catalog.Tree() };
             case "CATALOG.GET_DEVICES":
-                return catalog.Devices((long?)args["categoryId"], (long?)args["seriesId"], (string)args["search"]);
+                return new { devices = catalog.Devices((long?)args["categoryId"], (long?)args["seriesId"], (string)args["search"]) };
             case "CATALOG.GET_DEVICE": return catalog.Device((long)args["deviceId"]);
             case "CATALOG.SAVE_DEVICE": return catalog.Save(args["device"].ToObject<DeviceDto>());
-            case "CATALOG.GET_ENUMS": return catalog.Enums();
+            case "CATALOG.GET_ENUMS": return new { enums = catalog.Enums() };
             case "CATALOG.SEL_UPDATE":
                 catalog.Update(args["items"].ToObject<SelectionItem[]>());
                 goto case "CATALOG.SEL_GET";
