@@ -1,3 +1,4 @@
+using ANcadXDataLuaWeb.Shared;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,6 +10,7 @@ namespace ANcadXDataLuaWeb;
 internal interface IDrawing
 {
     object Document { get; }
+    DwgEntityDto[] Raw(string[] handles);
     JArray Read(string scope, ISet<string> systemTypes);
     int Select(string[] handles, bool zoom);
     int Write(JArray updates);
@@ -22,6 +24,18 @@ internal static class BobrovDwgReader
         if (!schema.Read.Exists || schema.Read.IsDamaged)
             throw new InvalidOperationException("Проверьте схему NOD/VELEC (VELEC_SCHEMA_IMPORT).");
         return schema;
+    }
+
+    public static DwgEntityDto Raw(EntityDataSnapshot snapshot, SchemaSnapshot schema)
+    {
+        var result = new DwgEntityDto {
+            handle = snapshot.Handle,
+            template = XDataV2.FormatOf(snapshot.XData) == XDataFormat.V2 ? XDataV2.Read(snapshot, schema).Template : null,
+            xdata = snapshot.XData.Select(v => new { type = v.TypeCode, value = v.Value }).ToArray(),
+            writable = schema.Parameters.Values.Where(p => p.Editor?.ReadOnly != true).Select(p => p.Id).ToArray()
+        };
+        foreach (var tag in snapshot.EntityProperties.Attributes) result.attributes[tag.Key] = tag.Value;
+        return result;
     }
 
     public static JArray Collect(IEnumerable<EntityDataSnapshot> snapshots, SchemaSnapshot schema,

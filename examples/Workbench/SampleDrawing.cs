@@ -1,3 +1,4 @@
+using ANcadXDataLuaWeb.Shared;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,6 +49,9 @@ sealed class SampleDrawing : IDrawing
         Add("Other", 2, "SYSTEMTYPE", "Other");
         Selected = Objects.Keys.Take(4).ToArray();
     }
+
+    public DwgEntityDto[] Raw(string[] handles) =>
+        handles.Select(h => BobrovDwgReader.Raw(Objects[h], Schema)).ToArray();
 
     public JArray Read(string scope, ISet<string> systemTypes)
     {

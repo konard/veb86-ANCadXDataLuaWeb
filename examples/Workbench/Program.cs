@@ -47,7 +47,7 @@ try
 {
     var drawing = new SampleDrawing();
     using var ipc = new IpcService(Console.WriteLine);
-    using var module = new PipelineModule(ipc, () => drawing, profiles, data);
+    using var module = new PipelineModule(ipc, () => drawing, profiles, data, Directory.GetCurrentDirectory());
     var router = new ApiRouter("Workbench", "1", ipc.Incoming, widgets, ipc, false);
     using var server = new LocalHttpServer(IPAddress.Loopback, 0, router.HandleAsync, Console.WriteLine);
     server.Start();

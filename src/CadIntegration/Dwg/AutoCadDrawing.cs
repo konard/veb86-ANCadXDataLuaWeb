@@ -1,3 +1,4 @@
+using ANcadXDataLuaWeb.Shared;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -22,6 +23,20 @@ internal sealed class AutoCadDrawing : IDrawing
 
     private SchemaSnapshot Schema(Transaction tx) =>
         BobrovDwgReader.Schema(() => AutoCadSchemaNod.Read(tx, Db).ToResult());
+
+    public DwgEntityDto[] Raw(string[] handles)
+    {
+        using var locked = document.LockDocument();
+        using var tx = Db.TransactionManager.StartOpenCloseTransaction();
+        var reader = new AutoCadDataReader(tx);
+        var schema = Schema(tx);
+        return handles.Select(h =>
+        {
+            var entity = tx.GetObject(Resolve(h), OpenMode.ForRead) as Entity
+                ?? throw new InvalidOperationException("Объект не является примитивом.");
+            return BobrovDwgReader.Raw(reader.ReadEntity(entity), schema);
+        }).ToArray();
+    }
 
     public JArray Read(string scope, ISet<string> systemTypes)
     {
@@ -75,11 +90,48 @@ internal sealed class AutoCadDrawing : IDrawing
             .Select(c => (Action<IEnumerable<string>>)Delegate.CreateDelegate(
                 typeof(Action<IEnumerable<string>>), c, "Invalidate")).ToArray();
 
-        int count = BobrovWriter.Write(updates, handles => new AutoCadXDataWriteTransaction(
-            document, handles, handles.Select(Resolve).ToArray(), ("XDW_WRITE_TO_DWG", "Запись XDATA")),
-            () => Schema(Db.TransactionManager.TopTransaction));
+        if (updates.Count == 0) return 0;
+        var handles = updates.Select(u => (string)u["handle"]).Distinct().ToArray();
+        int count;
+        using (var batch = new AutoCadXDataWriteTransaction(document, handles, handles.Select(Resolve).ToArray(),
+            ("XDW_WRITE_TO_DWG", "Запись XDATA")))
+        {
+            var tx = Db.TransactionManager.TopTransaction;
+            var fields = new JArray(updates.Where(u => u["block"]?.Type is null or JTokenType.Null));
+            count = BobrovWriter.Write(fields, targets => new FieldWrites(batch, targets), () => Schema(tx));
+            foreach (var op in updates.Where(u => u["block"]?.Type == JTokenType.String))
+            {
+                var source = (Entity)tx.GetObject(Resolve((string)op["handle"]), OpenMode.ForRead);
+                var owner = (BlockTableRecord)tx.GetObject(source.OwnerId, OpenMode.ForWrite);
+                var blocks = (BlockTable)tx.GetObject(Db.BlockTableId, OpenMode.ForRead);
+                var name = (string)op["block"];
+                if (!blocks.Has(name)) throw new InvalidOperationException("Нет блока " + name);
+                var point = source is BlockReference block ? block.Position : source.GeometricExtents.MinPoint;
+                using var symbol = new BlockReference(point, blocks[name]);
+                owner.AppendEntity(symbol);
+                tx.AddNewlyCreatedDBObject(symbol, true);
+                count++;
+            }
+            if (count > 0) batch.Commit();
+        }
         foreach (var invalidate in caches) invalidate(updates.Select(u => (string)u["handle"]));
         return count;
+    }
+
+    // The outer transaction owns commit, including any symbol insertions.
+    private sealed class FieldWrites : IXDataWriteTransaction
+    {
+        private readonly IXDataWriteTransaction batch;
+        public IReadOnlyList<EntityDataSnapshot> Snapshots { get; }
+        public FieldWrites(IXDataWriteTransaction batch, IReadOnlyList<string> handles)
+        {
+            this.batch = batch;
+            var selected = new HashSet<string>(handles);
+            Snapshots = batch.Snapshots.Where(s => selected.Contains(s.Handle)).ToArray();
+        }
+        public void Write(EntityDataSnapshot snapshot) => batch.Write(snapshot);
+        public void Dispose() { }
+        public void Commit() { }
     }
 
     public int Select(string[] handles, bool zoom)
