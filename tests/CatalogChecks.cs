@@ -25,6 +25,7 @@ static class CatalogChecks
         File.Copy(root, path);
         await Rpc("SELECT_DB", new { path = "../copy.sqlite" }, "Неизвестная");
         await Rpc("SELECT_DB", new { path });
+        await Rpc("SEL_UPDATE", new { database = root, items = Array.Empty<object>() }, "другом окне");
         var tree = await Rpc("GET_TREE");
         Check(tree["categories"][0]["children"][0]["children"][0]["series"].Any(), "nested series");
         var cards = await Rpc("GET_DEVICES", new { categoryId = 4, seriesId = 2, search = "автомат" });
@@ -35,7 +36,7 @@ static class CatalogChecks
         card["name"] = "Updated";
         card["parameters"][1]["value"] = 20;
         card["parameters"][2]["enumKey"] = "bad";
-        await Rpc("SAVE_DEVICE", new { device = card }, "");
+        await Rpc("SAVE_DEVICE", new { device = card }, "ключ перечисления");
         Check((string)(await Rpc("GET_DEVICE", item))["name"] != "Updated", "invalid enum rolls back device");
         card["parameters"][2]["enumKey"] = "C";
         var saved = await Rpc("SAVE_DEVICE", new { device = card });

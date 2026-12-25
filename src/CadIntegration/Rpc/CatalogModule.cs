@@ -60,6 +60,8 @@ internal sealed class CatalogModule : IDisposable
 
     private object Execute(string command, JObject args)
     {
+        if (args["database"] is JValue db && db.Type == JTokenType.String && (string)db != catalog.ActivePath)
+            throw new InvalidOperationException("База изменена в другом окне. Обновите страницу.");
         switch (command)
         {
             case "CATALOG.SELECT_DB":

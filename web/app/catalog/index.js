@@ -1,6 +1,6 @@
 import {request, pending} from "../core/rpc.js";
 
-const rpc = (name, args) => request("CATALOG." + name, args);
+const rpc = (name, args) => request("CATALOG." + name, {database, ...args});
 let database, filter = {}, device, selection;
 let busy = false;
 
@@ -82,6 +82,8 @@ function show(card) {
     control.attr("placeholder", placeholder || "").val(obj[key] ?? "").on("input", () => {
       obj[key] = control.val() === "" ? null : control.val();
       clearPreview();
+      $("#preview, #add").prop("disabled", true);
+      $("#notice").text("Сохраните изменения карточки");
     });
     $("<label>").text(label).append(control).appendTo(form);
   }
@@ -149,7 +151,6 @@ $("#device").on("submit", action(async () => {
 }));
 $("#copy").on("click", () => {
   show({...structuredClone(device), id: 0, code: device.code + "_COPY"});
-  $("#add, #preview").prop("disabled", true);
   $("#notice").text("Измените код и сохраните новое изделие");
 });
 $("#handles, #adapter").on("input", clearPreview);

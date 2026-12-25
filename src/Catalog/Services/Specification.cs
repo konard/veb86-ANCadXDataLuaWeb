@@ -64,7 +64,10 @@ public sealed partial class CatalogService
             foreach (var item in selection.items)
                 sheet.Cell(row++, i + 1).Value = XLCellValue.FromObject(item.cells[columns[i]["id"].ToString()]);
         }
+        if (string.IsNullOrEmpty(widgets) || Directory.CreateDirectory(widgets).Attributes.HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException("Проверьте WidgetsDirectory.");
         var dir = Directory.CreateDirectory(Path.Combine(widgets, "_exports"));
+        if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Ссылка на каталог _exports.");
         var file = "catalog_" + Guid.NewGuid().ToString("N") + ".xlsx";
         var path = Path.Combine(dir.FullName, file);
         try

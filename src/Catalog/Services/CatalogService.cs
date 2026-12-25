@@ -17,7 +17,8 @@ public sealed partial class CatalogService : ICatalogService
         directory = Path.GetFullPath(Path.Combine(storage, "catalogs"));
     }
 
-    public string[] ListDatabases() => new[] { reference }.Concat(Directory.Exists(directory)
+    public string[] ListDatabases() => new[] { reference }.Concat(Directory.Exists(directory) &&
+        !File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint)
         ? Directory.GetFiles(directory, "*.sqlite").Where(p => Path.GetExtension(p).Equals(".sqlite",
             StringComparison.OrdinalIgnoreCase) && !File.GetAttributes(p).HasFlag(FileAttributes.ReparsePoint))
         : Array.Empty<string>()).ToArray();
@@ -28,6 +29,9 @@ public sealed partial class CatalogService : ICatalogService
         using var db = new CatalogDb(path);
         db.Rows("SELECT effective_value FROM v_DeviceFullParameters LIMIT 1");
         db.Rows("SELECT quantity FROM SelDevices LIMIT 1");
+        db.Rows(@"SELECT c.id,s.id,t.id,ct.id,i.id,fd.id,fs.id,f.id,e.id,ei.id,ss.id
+            FROM Categories c,Series s,TemplateParameters t,CadTemplates ct,InsertUGO i,FileDevice fd,
+            FileSeries fs,FileType f,Enums e,EnumItems ei,SelDevicesSet ss LIMIT 0");
         ActivePath = path;
     }
 
@@ -94,8 +98,10 @@ public sealed partial class CatalogService : ICatalogService
             templateId = (long?)row["template_id"], sortOrder = (long?)row["sort_order"] ?? 0,
             template = db.Rows("SELECT * FROM CadTemplates WHERE id=$0", template).SingleOrDefault(),
             templateParameters = db.Rows("SELECT * FROM TemplateParameters WHERE template_id=$0 ORDER BY sort1,sort2", template),
-            files = db.Rows(@"SELECT f.*,t.code file_type FROM FileDevice f JOIN FileType t ON t.id=f.file_type_id WHERE device_id=$0
-                UNION ALL SELECT f.*,t.code FROM FileSeries f JOIN FileType t ON t.id=f.file_type_id WHERE series_id=$1",
+            files = db.Rows(@"SELECT f.id,f.device_id,NULL series_id,t.code file_type,f.title,f.file_name,f.file_path,f.is_primary
+                FROM FileDevice f JOIN FileType t ON t.id=f.file_type_id WHERE device_id=$0
+                UNION ALL SELECT f.id,NULL,f.series_id,t.code,f.title,f.file_name,f.file_path,f.is_primary
+                FROM FileSeries f JOIN FileType t ON t.id=f.file_type_id WHERE series_id=$1",
                 id, row["series_id"])
         };
         card.symbol = db.Rows("SELECT * FROM InsertUGO WHERE id=$0", card.template?["ugo_id"]).SingleOrDefault();
@@ -156,7 +162,8 @@ public sealed partial class CatalogService : ICatalogService
                     case "string": text = raw; break;
                     case "enum":
                         choice = db.Rows("SELECT id FROM EnumItems WHERE enum_id=$0 AND key=$1",
-                            definition["enum_id"], p.enumKey ?? raw).Single()["id"];
+                            definition["enum_id"], p.enumKey ?? raw).SingleOrDefault()?["id"]
+                            ?? throw new ArgumentException("Недопустимый ключ перечисления.");
                         break;
                     default: throw new ArgumentException("Неизвестный тип параметра.");
                 }
