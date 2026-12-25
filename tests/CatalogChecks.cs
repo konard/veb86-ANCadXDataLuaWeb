@@ -72,8 +72,17 @@ static class CatalogChecks
             assert(#catalog.find('SWITCHGEAR', {ELCurrent=20, TripCurve='C'}) == 2)
             assert(es[1].attributes and #es[1].xdata > 0)
             return {{handle=es[1].handle, block=d.symbol.code}} end");
-        Check((string)(await Rpc("MAP_TO_DWG", generic))["pendingChanges"][0]["block"] == "QF_1P",
+        var symbol = await Rpc("MAP_TO_DWG", generic);
+        Check((string)symbol["pendingChanges"][0]["block"] == "QF_1P",
             "script reload, raw data, catalog facade and symbol operation");
+        await Rpc("WRITE_TO_DWG", new { session = (string)symbol["session"] });
+        Check(drawing.Symbols.Single() == "1A52/QF_1P", "confirmed symbol insertion");
+        File.WriteAllText(script, @"function map_catalog(d, es)
+            return {{handle=es[1].handle, key='Label', value='rollback'}, {handle=es[1].handle, block='Missing'}} end");
+        var mixed = await Rpc("MAP_TO_DWG", generic);
+        await Rpc("WRITE_TO_DWG", new { session = (string)mixed["session"] }, "Нет блока");
+        Check(drawing.Commits == commits + 2 && drawing.Objects["1A52"].XData.Any(v => Equals(v.Value, "Updated")),
+            "symbol failure rolls back field edits");
         File.WriteAllText(script, "function map_catalog() return {{handle='BAD',key='Label',value='x'}} end");
         await Rpc("MAP_TO_DWG", generic, "операция");
         File.WriteAllText(script, "function map_catalog() catalog.find = nil end");

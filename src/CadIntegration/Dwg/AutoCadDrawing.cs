@@ -90,48 +90,24 @@ internal sealed class AutoCadDrawing : IDrawing
             .Select(c => (Action<IEnumerable<string>>)Delegate.CreateDelegate(
                 typeof(Action<IEnumerable<string>>), c, "Invalidate")).ToArray();
 
-        if (updates.Count == 0) return 0;
-        var handles = updates.Select(u => (string)u["handle"]).Distinct().ToArray();
-        int count;
-        using (var batch = new AutoCadXDataWriteTransaction(document, handles, handles.Select(Resolve).ToArray(),
-            ("XDW_WRITE_TO_DWG", "Запись XDATA")))
-        {
-            var tx = Db.TransactionManager.TopTransaction;
-            var fields = new JArray(updates.Where(u => u["block"]?.Type is null or JTokenType.Null));
-            count = BobrovWriter.Write(fields, targets => new FieldWrites(batch, targets), () => Schema(tx));
-            foreach (var op in updates.Where(u => u["block"]?.Type == JTokenType.String))
-            {
-                var source = (Entity)tx.GetObject(Resolve((string)op["handle"]), OpenMode.ForRead);
-                var owner = (BlockTableRecord)tx.GetObject(source.OwnerId, OpenMode.ForWrite);
-                var blocks = (BlockTable)tx.GetObject(Db.BlockTableId, OpenMode.ForRead);
-                var name = (string)op["block"];
-                if (!blocks.Has(name)) throw new InvalidOperationException("Нет блока " + name);
-                var point = source is BlockReference block ? block.Position : source.GeometricExtents.MinPoint;
-                using var symbol = new BlockReference(point, blocks[name]);
-                owner.AppendEntity(symbol);
-                tx.AddNewlyCreatedDBObject(symbol, true);
-                count++;
-            }
-            if (count > 0) batch.Commit();
-        }
+        int count = BobrovWriter.Write(updates, handles => new AutoCadXDataWriteTransaction(
+            document, handles, handles.Select(Resolve).ToArray(), ("XDW_WRITE_TO_DWG", "Запись XDATA")),
+            () => Schema(Db.TransactionManager.TopTransaction), InsertSymbol);
         foreach (var invalidate in caches) invalidate(updates.Select(u => (string)u["handle"]));
         return count;
     }
 
-    // The outer transaction owns commit, including any symbol insertions.
-    private sealed class FieldWrites : IXDataWriteTransaction
+    private void InsertSymbol(IXDataWriteTransaction batch, string handle, string name)
     {
-        private readonly IXDataWriteTransaction batch;
-        public IReadOnlyList<EntityDataSnapshot> Snapshots { get; }
-        public FieldWrites(IXDataWriteTransaction batch, IReadOnlyList<string> handles)
-        {
-            this.batch = batch;
-            var selected = new HashSet<string>(handles);
-            Snapshots = batch.Snapshots.Where(s => selected.Contains(s.Handle)).ToArray();
-        }
-        public void Write(EntityDataSnapshot snapshot) => batch.Write(snapshot);
-        public void Dispose() { }
-        public void Commit() { }
+        var tx = Db.TransactionManager.TopTransaction;
+        var source = (Entity)tx.GetObject(Resolve(handle), OpenMode.ForRead);
+        var owner = (BlockTableRecord)tx.GetObject(source.OwnerId, OpenMode.ForWrite);
+        var blocks = (BlockTable)tx.GetObject(Db.BlockTableId, OpenMode.ForRead);
+        if (!blocks.Has(name)) throw new InvalidOperationException("Нет блока " + name);
+        var point = source is BlockReference block ? block.Position : source.GeometricExtents.MinPoint;
+        using var symbol = new BlockReference(point, blocks[name]);
+        owner.AppendEntity(symbol);
+        tx.AddNewlyCreatedDBObject(symbol, true);
     }
 
     public int Select(string[] handles, bool zoom)

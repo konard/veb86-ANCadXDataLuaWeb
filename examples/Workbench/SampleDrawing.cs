@@ -67,11 +67,18 @@ sealed class SampleDrawing : IDrawing
         return Selected.Length;
     }
 
+    public readonly List<string> Symbols = new();
     public int Write(JArray updates) =>
-        BobrovWriter.Write(updates, handles => new Transaction(this, handles), () => Schema);
+        BobrovWriter.Write(updates, handles => new Transaction(this, handles), () => Schema,
+            (batch, handle, name) =>
+            {
+                if (name != "QF_1P") throw new InvalidOperationException("Нет блока " + name);
+                ((Transaction)batch).Symbols.Add(handle + "/" + name);
+            });
 
     private sealed class Transaction : IXDataWriteTransaction
     {
+        public readonly List<string> Symbols = new();
         private readonly SampleDrawing drawing;
         private readonly List<EntityDataSnapshot> staged = new();
         public IReadOnlyList<EntityDataSnapshot> Snapshots { get; }
@@ -84,6 +91,7 @@ sealed class SampleDrawing : IDrawing
         public void Commit()
         {
             drawing.Commits++;
+            drawing.Symbols.AddRange(Symbols);
             foreach (var item in staged) drawing.Objects[item.Handle] = item;
         }
         public void Dispose() => staged.Clear();
