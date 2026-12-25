@@ -14,26 +14,28 @@ if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version or ""):
     raise SystemExit("Expected a numeric major.minor.patch project version")
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--version", action="version", version=version)
+parser.add_argument("--reuse-widgets", action="store_true", help="use output of build.ps1")
 parser.add_argument("--widgets", action="store_true", help="only stage browser assets")
 parser.add_argument("--external-http", action="store_true", help="only build the plain bundle without AcadHttpServer")
 args = parser.parse_args()
 
-vendor = Path("widgets/ancad-web/vendor")
-vendor.mkdir(parents=True, exist_ok=True)
-for package, files in {
-    "jquery": ["dist/jquery.min.js", "LICENSE.txt"],
-    "tabulator-tables": ["dist/js/tabulator.min.js", "dist/css/tabulator.min.css", "LICENSE"],
-    "jstree": ["dist/jstree.min.js", "dist/themes/default/style.min.css",
-               "dist/themes/default/32px.png", "dist/themes/default/40px.png",
-               "dist/themes/default/throbber.gif", "LICENSE-MIT"],
-}.items():
-    for file in files:
-        name = package + ".LICENSE.txt" if file.startswith("LICENSE") else Path(file).name
-        shutil.copyfile(Path("node_modules", package, file), vendor / name)
-
-subprocess.run(["node", "node_modules/vite/bin/vite.js", "build", "web/app"], check=True)
 widget = Path("web/widgets/ancad-web")
-shutil.copytree("catalog/graphics", widget / "catalog-assets")
+if not args.reuse_widgets:
+    vendor = Path("widgets/ancad-web/vendor")
+    vendor.mkdir(parents=True, exist_ok=True)
+    for package, files in {
+        "jquery": ["dist/jquery.min.js", "LICENSE.txt"],
+        "tabulator-tables": ["dist/js/tabulator.min.js", "dist/css/tabulator.min.css", "LICENSE"],
+        "jstree": ["dist/jstree.min.js", "dist/themes/default/style.min.css",
+                   "dist/themes/default/32px.png", "dist/themes/default/40px.png",
+                   "dist/themes/default/throbber.gif", "LICENSE-MIT"],
+    }.items():
+        for file in files:
+            name = package + ".LICENSE.txt" if file.startswith("LICENSE") else Path(file).name
+            shutil.copyfile(Path("node_modules", package, file), vendor / name)
+
+    subprocess.run(["node", "node_modules/vite/bin/vite.js", "build", "web/app"], check=True)
+    shutil.copytree("catalog/graphics", widget / "catalog-assets")
 if args.widgets:
     sys.exit()
 

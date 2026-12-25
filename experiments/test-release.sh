@@ -20,7 +20,8 @@ gh() {
             test "$3" = "$TAG"
             test -s "$4"
             test -s "$5"
-            test  -s "$6" && test "$7" = '--target'
+            test -s "$6"
+            test "$7" = '--target'
             test "$8" = "$GITHUB_SHA"
             grep -qF "$4" notes.md
             grep -qF '%APPDATA%\Autodesk\ApplicationPlugins' notes.md

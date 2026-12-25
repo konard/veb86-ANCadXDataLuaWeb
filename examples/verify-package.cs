@@ -63,7 +63,7 @@ try
             .ToHashSet().SetEquals(["XDW_WEB", "XDW_RELOAD"]), "Commands");
 
         var bin = Path.Combine(root, "Contents", folder);
-        foreach (var file in new[] { "AcadPaletteSetXData.Core.dll", "NCalc.dll", "MoonSharp.Interpreter.dll",
+        foreach (var file in new[] { "ANcad.Catalog.dll", "ANcad.Shared.dll", "AcadPaletteSetXData.Core.dll", "NCalc.dll", "MoonSharp.Interpreter.dll",
             "Newtonsoft.Json.dll", "ClosedXML.dll", "Microsoft.Data.Sqlite.dll", "SQLitePCLRaw.batteries_v2.dll",
             "SQLitePCLRaw.provider.dynamic_cdecl.dll", "runtimes/win-x64/native/e_sqlite3.dll" })
             Require(bin, file);
