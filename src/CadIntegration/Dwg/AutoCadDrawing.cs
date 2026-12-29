@@ -14,7 +14,7 @@ using Application = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace ANcadXDataLuaWeb;
 
-internal sealed class AutoCadDrawing : IDrawing
+internal sealed partial class AutoCadDrawing : IDrawing
 {
     private readonly Document document = Application.DocumentManager.MdiActiveDocument
         ?? throw new InvalidOperationException("Нет активного документа.");

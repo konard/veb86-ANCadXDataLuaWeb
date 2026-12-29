@@ -6,7 +6,7 @@ using AcadPaletteSetXData.Core;
 using ANcadXDataLuaWeb;
 using Newtonsoft.Json.Linq;
 
-sealed class SampleDrawing : IDrawing
+sealed partial class SampleDrawing : IDrawing
 {
     public object Document => this;
     public readonly Dictionary<string, EntityDataSnapshot> Objects = new();

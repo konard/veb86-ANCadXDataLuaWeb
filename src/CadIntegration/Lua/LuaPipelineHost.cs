@@ -12,6 +12,9 @@ internal sealed partial class LuaPipelineHost
     private readonly Dictionary<string, (DateTime Modified, string Source)> scripts = new();
     public void Clear() => scripts.Clear();
 
+    public JObject Plan(string directory, JArray vertices, JObject options) =>
+        Invoke(directory, new JObject(), "plan", vertices, options);
+
     public JObject Run(string directory, JObject catalog, JArray entities, JObject context) =>
         Invoke(directory, catalog, "main", entities, context);
 
