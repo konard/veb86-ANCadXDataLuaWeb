@@ -1,3 +1,4 @@
+import {trays} from "../trays/index.js";
 import "../electrical/drawing.js";
 import {catalog} from "../catalog/index.js";
 import {designer} from "../panel-designer/index.js";
@@ -10,5 +11,6 @@ $("nav button").on("click", function () {
   $("#" + this.dataset.page).prop("hidden", false);
   $(".drawing-action").toggle(this.dataset.page === "drawing");
   if (this.dataset.page === "catalog") catalog();
+  if (this.dataset.page === "trays") trays();
   if (this.dataset.page === "drawing") window.dispatchEvent(new Event("resize"));
 });

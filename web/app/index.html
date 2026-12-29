@@ -22,6 +22,7 @@
     <nav>
       <button data-page="drawing" aria-pressed="true">Чертёж (DWG)</button>
       <button data-page="catalog" aria-pressed="false">Каталог</button>
+      <button data-page="trays" aria-pressed="false">3D Трассы</button>
       <button data-page="designer" aria-pressed="false">Конструктор</button>
     </nav>
     <span id="connection">Подключение…</span>
@@ -62,6 +63,53 @@
     </section>
   </main>
   <main id="designer" hidden></main>
+  <main id="trays" hidden>
+    <div class="controls">
+      <label>База <select id="tray-db"></select></label>
+      <span id="tray-message" role="status"></span>
+    </div>
+    <div class="tray-layout">
+      <section class="card" id="tray-options">
+        <h2>Система КНС</h2>
+        <label>Тип лотка<select id="tray-type"></select></label>
+        <label>Размер, мм<select id="tray-size"></select></label>
+        <label>Покрытие<select id="tray-coat"></select></label>
+        <label>Серия и сечение<select id="tray-series"></select></label>
+        <label>Отступ от стены, мм<input id="tray-offset" type="number" min="0" value="50"></label>
+        <label>Шаг консолей, мм<input id="tray-step" type="number" min="1" value="1500"></label>
+        <label>Ориентация<select id="tray-edge"><option value="0">Горизонтально</option><option value="1">На ребро по стене</option></select></label>
+        <label>Слой<input id="tray-layer" value="ЭО_Лотки_3D" required></label>
+      </section>
+      <div class="tray-tools">
+        <section class="card">
+          <h2>Штучная вставка</h2>
+          <div id="tray-parts"></div>
+          <div class="tray-actions">
+            <button id="tray-pick" class="tray-primary">Указать точку в DWG</button>
+            <button id="tray-next" disabled>Продолжить от последнего стыка</button>
+            <select id="tray-port" aria-label="Выходной порт" hidden></select>
+          </div>
+        </section>
+        <section class="card">
+          <h2>Построение по линии</h2>
+          <div class="tray-actions">
+            <button id="tray-read">Считать выделенную полилинию</button>
+            <button class="tray-primary" id="tray-build" disabled>Построить в 3D</button>
+          </div>
+          <table id="tray-preview" hidden><thead><tr><th>Состав трассы</th><th>шт</th></tr></thead><tbody></tbody></table>
+        </section>
+      </div>
+    </div>
+    <section class="card">
+      <div class="tray-actions">
+        <h2>Спецификация КНС</h2>
+        <label>Запас, % <input type="number" min="0" max="100" value="5" id="tray-reserve"></label>
+        <button id="tray-all">Весь чертёж</button>
+        <button id="tray-export" disabled>Скачать Excel</button>
+      </div>
+      <div id="tray-grid"></div>
+    </section>
+  </main>
   <main id="catalog" hidden>
     <div class="controls">
       <label>База <select id="database"></select></label>

@@ -1,0 +1,23 @@
+.tray-layout { display:grid; grid-template-columns: minmax(250px, 24%) minmax(0,1fr); gap:18px; margin-bottom:18px }
+#trays .card { padding:20px }
+#tray-db { max-width:min(62vw,620px) }
+#tray-message { overflow-wrap:anywhere }
+#tray-message.error { color:#a92424 }
+#tray-options, .tray-tools { display:grid; gap:12px; align-content:start }
+#tray-options label { display:grid; gap:3px; color:var(--muted); font-size:13px }
+#tray-options input, #tray-options select { width:100%; min-width:0; color:#172f49 }
+#tray-parts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:18px 0 }
+#tray-parts button { flex-direction:column; justify-content:center; padding:14px 4px; min-height:94px }
+#tray-parts svg { width:48px; height:36px; color:var(--accent); stroke-width:3 }
+#tray-parts [aria-pressed=true] { background:var(--wash); border-color:var(--accent); color:var(--accent) }
+.tray-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px }
+#trays .tray-primary { background:var(--accent); color:white }
+#tray-preview { margin-top:14px; width:100%; border-collapse:collapse }
+#tray-preview td, #tray-preview th { padding:6px; text-align:left; border-bottom:1px solid var(--line) }
+#tray-preview :is(td,th):last-child { text-align:right }
+#tray-reserve { width:82px }
+#tray-grid { margin-top:14px }
+@media(max-width:760px) {
+  .tray-layout { grid-template-columns:1fr }
+  #tray-parts { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
