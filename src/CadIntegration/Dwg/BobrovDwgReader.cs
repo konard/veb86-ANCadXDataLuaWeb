@@ -14,7 +14,7 @@ internal interface IDrawing
     JArray PathVertices();
     JArray Build(TrayPart[] parts);
     DwgEntityDto[] Raw(string[] handles);
-    JArray Read(string scope, ISet<string> systemTypes);
+    JArray Read(string scope, ISet<string> systemTypes, bool trays = false);
     int Select(string[] handles, bool zoom);
     int Write(JArray updates);
 }

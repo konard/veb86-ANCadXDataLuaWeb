@@ -53,7 +53,7 @@ sealed partial class SampleDrawing : IDrawing
     public DwgEntityDto[] Raw(string[] handles) =>
         handles.Select(h => BobrovDwgReader.Raw(Objects[h], Schema)).ToArray();
 
-    public JArray Read(string scope, ISet<string> systemTypes)
+    public JArray Read(string scope, ISet<string> systemTypes, bool trays = false)
     {
         Reads++;
         return BobrovDwgReader.Collect(scope == "selection" ? Selected.Select(h => Objects[h]) : Objects.Values,

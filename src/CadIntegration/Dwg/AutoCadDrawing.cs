@@ -38,7 +38,7 @@ internal sealed partial class AutoCadDrawing : IDrawing
         }).ToArray();
     }
 
-    public JArray Read(string scope, ISet<string> systemTypes)
+    public JArray Read(string scope, ISet<string> systemTypes, bool trays = false)
     {
         using var locked = document.LockDocument();
         using var tx = Db.TransactionManager.StartOpenCloseTransaction();
@@ -65,7 +65,7 @@ internal sealed partial class AutoCadDrawing : IDrawing
                 if (buffer != null) yield return reader.ReadEntity(entity);
             }
         }
-        var result = BobrovDwgReader.Collect(ReadObjects(), Schema(tx), systemTypes);
+        var result = BobrovDwgReader.Collect(ReadObjects(), trays ? new SchemaSnapshot(AutoCadSchemaNod.Read(tx, Db).ToResult()) : Schema(tx), systemTypes);
         tx.Commit();
         return result;
     }

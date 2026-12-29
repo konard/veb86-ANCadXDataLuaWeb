@@ -145,8 +145,17 @@ internal sealed class PipelineModule : IDisposable
         {
             var scope = (string)args["scope"] ?? "modelspace";
             if (scope != "modelspace" && scope != "selection") throw new ArgumentException("Неизвестная область чтения.");
-            var entities = drawing.Read(scope, profile.SystemTypes);
+            var entities = drawing.Read(scope, profile.SystemTypes, profile.Id == "trays");
             var context = new JObject { ["profile"] = profile.Id, ["scope"] = scope };
+            if (profile.Id == "trays")
+            {
+                context["reserve"] = args["reserve"] ?? 0;
+                if (args["handles"] is JArray route)
+                {
+                    var selected = new HashSet<string>(route.Values<string>(), StringComparer.OrdinalIgnoreCase);
+                    entities = new JArray(entities.Where(e => selected.Contains((string)e["handle"])));
+                }
+            }
             var data = lua.Run(profile.Directory, catalogs.Get(profile.Directory), entities, context);
             var fresh = new SessionState(entities);
             var response = fresh.Publish(requestId, data);

@@ -9,10 +9,10 @@ using ClosedXML.Excel;
 
 if (args.Length == 1 && args[0] == "--templates")
 {
-    foreach (var profile in new[] { "electrical", "inventory" })
+    foreach (var profile in new[] { "electrical", "inventory", "trays" })
     {
         using var book = new XLWorkbook();
-        foreach (var sheet in profile == "electrical" ? new[] { "cables", "devices" } : new[] { "inventory" })
+        foreach (var sheet in profile == "electrical" ? new[] { "cables", "devices" } : new[] { profile })
         {
             var ws = book.AddWorksheet(sheet);
             ws.SheetView.FreezeRows(1);
