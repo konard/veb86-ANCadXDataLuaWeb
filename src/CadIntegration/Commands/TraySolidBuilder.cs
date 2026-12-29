@@ -108,7 +108,8 @@ internal sealed partial class AutoCadDrawing
         TrayWrites.Apply(created, snapshot =>
         {
             var entity = (Entity)tx.GetObject(Resolve(snapshot.Handle), OpenMode.ForWrite);
-            using var buffer = new ResultBuffer(snapshot.XData.Select(d => new TypedValue(d.TypeCode, d.Value)).ToArray());
+            using var buffer = new ResultBuffer(snapshot.XData.Select(d =>
+                new TypedValue(d.TypeCode, d.TypeCode == 1011 ? new Point3d((double[])d.Value) : d.Value)).ToArray());
             entity.XData = buffer;
         });
         tx.Commit();

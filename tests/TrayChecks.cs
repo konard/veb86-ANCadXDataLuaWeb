@@ -4,6 +4,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using ClosedXML.Excel;
+using AcadPaletteSetXData.Core;
 using Newtonsoft.Json.Linq;
 
 static class TrayChecks
@@ -49,6 +50,15 @@ static class TrayChecks
         using var stream = new MemoryStream(await client.GetByteArrayAsync((string)export["downloadUrl"]));
         using var book = new XLWorkbook(stream);
         Check(book.Worksheet("trays").Cell("E2").GetDouble() == 7, "tray workbook");
+        // Simulate AutoCAD transforming the first section's WCS XData on MOVE.
+        var first = drawing.Objects[(string)result["items"][0]["handle"]];
+        var moved = first.XData.Select(v => v.TypeCode == 1011
+            ? new DataValue(1011, ((double[])v.Value).Select(n => n+10).ToArray()) : v).ToArray();
+        drawing.Objects[first.Handle] = new EntityDataSnapshot(first.Handle, first.EntityType, moved, first.Records);
+        var disconnected = await rpc("SYNC_FROM_DWG", new { profile="trays" }, null);
+        Check((int)disconnected["ui"]["tables"][0]["rows"].Single(r => (string)r["code"] == "S5-P")["total"] == 12,
+            "one disconnected joint after MOVE");
+        drawing.Objects[first.Handle] = first;
         var tee = new {
             genType="tee_h", dims=new { w=200, h=80, r=100, wall=1, l=0 },
             origin=new[] { 1500,200,2000 }, rotationDeg=90, pitchDeg=0, layer,

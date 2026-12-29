@@ -65,7 +65,8 @@ internal sealed partial class AutoCadDrawing : IDrawing
                 if (buffer != null) yield return reader.ReadEntity(entity);
             }
         }
-        var result = BobrovDwgReader.Collect(ReadObjects(), trays ? new SchemaSnapshot(AutoCadSchemaNod.Read(tx, Db).ToResult()) : Schema(tx), systemTypes);
+        var schema = trays ? new SchemaSnapshot(AutoCadSchemaNod.Read(tx, Db).ToResult()) : Schema(tx);
+        var result = BobrovDwgReader.Collect(ReadObjects(), schema, systemTypes, p => ((Point3d)p).ToArray());
         tx.Commit();
         return result;
     }

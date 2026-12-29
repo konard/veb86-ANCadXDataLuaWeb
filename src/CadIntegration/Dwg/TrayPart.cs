@@ -111,7 +111,7 @@ internal sealed class TrayPart
                 throw new ArgumentException("Некорректный ключ XData.");
             if (pair.Value.Type != JTokenType.String) Number(pair.Value);
         }
-        Data[XDataV2.DeviceIdKey] = Guid.NewGuid().ToString("D");
+        Data[XDataV2.DeviceIdKey] = XDataV2.NewDeviceId(Guid.NewGuid());
         Data["TRAY_GenType"] = Kind;
         Data["TRAY_Size"] = FormattableString.Invariant($"{W}×{H}");
         Data["TRAY_Length"] = L;
@@ -120,9 +120,9 @@ internal sealed class TrayPart
         Data["TRAY_R"] = R;
         Data["TRAY_WALL"] = Wall;
         Data["DEVICE_Manufacturer"] ??= "";
-        Data["TRAY_In"] = new JArray(Origin.Values).ToString(Newtonsoft.Json.Formatting.None);
+        Data["TRAY_In"] = new JArray(Origin.Values);
         for (int i = 0; i < Ports.Count; i++)
-            Data["TRAY_Out"+i] = Ports[i]["origin"].ToString(Newtonsoft.Json.Formatting.None);
+            Data["TRAY_Out"+i] = Ports[i]["origin"];
     }
 
     public EntityDataSnapshot Snapshot(string handle)
@@ -132,7 +132,13 @@ internal sealed class TrayPart
         foreach (var pair in Data)
         {
             values.Add(new(1000, pair.Key));
-            values.Add(pair.Value.Type == JTokenType.String ? new(1000, (string)pair.Value) : new(1040, (double)pair.Value));
+            // DXF 1011 positions follow the owning solid through MOVE, COPY and ROTATE.
+            values.Add(pair.Value.Type switch
+            {
+                JTokenType.Array => new DataValue(1011, pair.Value.ToObject<double[]>()),
+                JTokenType.String => new DataValue(1000, (string)pair.Value),
+                _ => new DataValue(1040, (double)pair.Value)
+            });
         }
         return new(handle, "3dSolid", values, Array.Empty<DataRecord>());
     }

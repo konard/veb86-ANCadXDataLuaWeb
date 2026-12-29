@@ -4,8 +4,8 @@ local series = {S5=defaults}
 -- Quantise WCS coordinates to a micron so round-off at bends does not separate a joint.
 local function key(point)
     local values = {}
-    for n in string.gmatch(point, "[^%[%],]+") do
-        values[#values+1] = math.floor(tonumber(n)*1000+0.5)
+    for _,n in ipairs(point) do
+        values[#values+1] = math.floor(n*1000+0.5)
     end
     return table.concat(values,":")
 end
@@ -31,7 +31,7 @@ function specification(entities, reserve)
             add(p.DEVICE_Code,p.DEVICE_Name,p.DEVICE_Manufacturer,1,tonumber(p.TRAY_Length) or 0,e.handle,kind=="straight")
             if kind ~= "console_wall" and kind ~= "cover" then
                 for _,field in ipairs({"TRAY_In","TRAY_Out0","TRAY_Out1","TRAY_Out2"}) do
-                    if p[field] then
+                    if type(p[field]) == "table" then
                         local id = key(p[field])
                         if joints[id] then
                             local family = p.TRAY_SERIES or "КНС"
