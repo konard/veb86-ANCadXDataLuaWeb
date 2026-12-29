@@ -26,6 +26,10 @@ internal sealed class TrayPart
     public readonly JObject Data;
     public readonly List<JObject> Ports = new();
     public bool Vertical => Kind == "elbow_v_up" || Kind == "elbow_v_down";
+    // Cyclic permutation for the bracket; the vertical profile lies in XZ.
+    public Axis U => Kind == "console_wall" ? Y : X;
+    public Axis V => Kind == "console_wall" || Vertical ? Z : Y;
+    public Axis Normal => U.Cross(V);
     public Axis World(double x, double y, double z) => Origin + X*x + Y*y + Z*z;
 
     private static double Number(JToken value)
@@ -49,6 +53,7 @@ internal sealed class TrayPart
         Angle = Number(item["angleDeg"] ?? 90) * Math.PI / 180;
         if (string.IsNullOrWhiteSpace(Layer) || Layer.IndexOfAny("<>/\\\":;?*|,=".ToCharArray()) >= 0 ||
             Wall <= 0 || W <= 2*Wall || H <= Wall || R < 0 || L < 0 || Offset < 0 ||
+            (Kind == "tee_h" || Kind == "cross") && R <= 0 ||
             (Vertical || Kind == "elbow_h") && (R <= 0 || Math.Abs(Angle) >= Math.PI || Angle == 0))
             throw new ArgumentException("Проверьте слой и размеры КНС.");
         Origin = Vector(item["origin"]);
@@ -95,23 +100,30 @@ internal sealed class TrayPart
             case "console_wall": break;
             default: throw new ArgumentException("Неизвестный genType.");
         }
-        Data = item["xdata"] as JObject ?? throw new ArgumentException("Нет XData.");
+        Data = item["xdata"]?.DeepClone() as JObject ?? throw new ArgumentException("Нет XData.");
         foreach (var key in new[] { "DEVICE_Code", "DEVICE_Name" })
             if (Data[key]?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)Data[key]))
                 throw new ArgumentException("Нет XData " + key);
+        foreach (var pair in Data.Properties())
+        {
+            if (string.IsNullOrWhiteSpace(pair.Name) || new[] { XDataV2.DeviceIdKey, XDataV2.FormatKey,
+                XDataV2.TemplateKey }.Contains(pair.Name, StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException("Некорректный ключ XData.");
+            if (pair.Value.Type != JTokenType.String) Number(pair.Value);
+        }
+        Data[XDataV2.DeviceIdKey] = Guid.NewGuid().ToString("D");
         Data["TRAY_GenType"] = Kind;
         Data["TRAY_Size"] = FormattableString.Invariant($"{W}×{H}");
         Data["TRAY_Length"] = L;
+        Data["TRAY_W"] = W;
+        Data["TRAY_H"] = H;
+        Data["TRAY_R"] = R;
+        Data["TRAY_WALL"] = Wall;
         Data["DEVICE_Manufacturer"] ??= "";
         Data["TRAY_In"] = new JArray(Origin.Values).ToString(Newtonsoft.Json.Formatting.None);
         for (int i = 0; i < Ports.Count; i++)
             Data["TRAY_Out"+i] = Ports[i]["origin"].ToString(Newtonsoft.Json.Formatting.None);
-        foreach (var p in Data.Properties())
-            if (string.IsNullOrWhiteSpace(p.Name) || p.Value.Type != JTokenType.String && !IsNumber(p.Value))
-                throw new ArgumentException("Некорректное поле XData.");
     }
-
-    private static bool IsNumber(JToken value) => !double.IsNaN(Number(value));
 
     public EntityDataSnapshot Snapshot(string handle)
     {

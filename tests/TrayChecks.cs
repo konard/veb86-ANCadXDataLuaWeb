@@ -49,6 +49,26 @@ static class TrayChecks
         using var stream = new MemoryStream(await client.GetByteArrayAsync((string)export["downloadUrl"]));
         using var book = new XLWorkbook(stream);
         Check(book.Worksheet("trays").Cell("E2").GetDouble() == 7, "tray workbook");
+        var tee = new {
+            genType="tee_h", dims=new { w=200, h=80, r=100, wall=1, l=0 },
+            origin=new[] { 1500,200,2000 }, rotationDeg=90, pitchDeg=0, layer,
+            xdata=new { DEVICE_Name="Ответвитель DPT 200x80", DEVICE_Code="36144KHDZ" }
+        };
+        var rotated = (await rpc("trays.build_batch", new { items=new[] { tee } }, null))["items"][0];
+        Check(rotated["ports"][1]["origin"].Values<double>().SequenceEqual(new double[] {1300,400,2000}) &&
+            (double)rotated["extents"]["max"][2] == 2080, "rotated DPT branch and extents");
+        var path = drawing.Vertices;
+        drawing.Vertices = JArray.Parse("[[0,0,0],[100,0,0],[100,2000,0]]");
+        await rpc("trays.plan", new { code, layer, step=1500 }, "короче");
+        drawing.Vertices = JArray.Parse("[[0,0,0],[4000,0,0],[6500,-2500,0]]");
+        var angled = await rpc("trays.plan", new { code, layer, step=1000 }, null);
+        var bend = angled["items"].Single(i => (string)i["genType"] == "elbow_h");
+        Check((string)bend["xdata"]["DEVICE_Code"] == "DEMO-S5-3" &&
+            Math.Abs((double)bend["angleDeg"]+45)<1e-7, "clockwise 45 degree catalog fitting");
+        drawing.Vertices = JArray.Parse("[[0,0,0],[0,0,4000],[2000,2000,4000]]");
+        var rise = await rpc("trays.plan", new { code, layer, step=1500 }, null);
+        Check(rise["items"].Any(i => (string)i["genType"] == "elbow_v_down"), "vertical first span");
+        drawing.Vertices = path;
         var pick = await rpc("trays.pick_point", new {}, null);
         foreach (var part in new[] { "tee_h", "cross", "elbow_h45", "elbow_v_down", "cover" })
         {

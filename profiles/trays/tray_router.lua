@@ -18,15 +18,18 @@ local function family(code)
     return function(key) return assert(parts[key], "В серии нет детали "..key) end
 end
 
-local function frame(x, edge)
+local function frame(x, edge, nextSpan)
     local y = math.abs(x[3]) > 0.999999999 and {0,1,0} or unit(cross({0,0,1},x))
+    if nextSpan and math.abs(x[3]) == 1 and math.abs(nextSpan.x[3]) < 1 then
+        y = unit(cross({0,0,1},nextSpan.x))
+    end
     local z = unit(cross(x,y))
     return edge and cross(x,z) or z
 end
 
 -- Trim at the tangent points of the bottom centreline, using the fitting's own radius.
 local function corners(spans, get, edge)
-    spans[1].z = frame(spans[1].x,edge)
+    spans[1].z = frame(spans[1].x,edge,spans[2])
     for i = 1,#spans-1 do
         local a,b = spans[i],spans[i+1]
         local c = dot(a.x,b.x)

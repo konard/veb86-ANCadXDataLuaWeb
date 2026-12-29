@@ -22,9 +22,11 @@ internal sealed class TrayProfile
         switch (p.Kind)
         {
             case "console_wall":
-                Start = -p.H;
+                Start = -p.H/2;
                 Depth = p.H;
-                Box(-p.H/2,-b-p.Offset,p.H/2,b);
+                double back = -b-p.Offset;
+                Add(back,0); Add(back,-p.H); Add(back+p.Wall,-p.H);
+                Add(back+p.Wall,-p.Wall); Add(b,-p.Wall); Add(b,0);
                 break;
             case "cover":
                 Start = p.H;

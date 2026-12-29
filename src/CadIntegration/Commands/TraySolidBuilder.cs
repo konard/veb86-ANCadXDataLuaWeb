@@ -30,7 +30,7 @@ internal static class TraySolidBuilder
         var body = new Solid3d();
         try
         {
-            body.Extrude(face, profile.Depth, 0);
+            body.Extrude(face, face.Normal.Z < 0 ? -profile.Depth : profile.Depth, 0);
             body.TransformBy(Matrix3d.Displacement(Vector3d.ZAxis * profile.Start));
             return body;
         }
@@ -49,7 +49,7 @@ internal static class TraySolidBuilder
                 body.BooleanOperation(BooleanOperationType.BoolSubtract, cavity);
             }
             var frame = Matrix3d.AlignCoordinateSystem(Point3d.Origin, Vector3d.XAxis, Vector3d.YAxis, Vector3d.ZAxis,
-                new Point3d(p.Origin.Values), Vector(p.X), Vector(p.Vertical ? p.Z : p.Y), Vector(p.Vertical ? p.Y*(-1) : p.Z));
+                new Point3d(p.Origin.Values), Vector(p.U), Vector(p.V), Vector(p.Normal));
             body.TransformBy(frame);
             return body;
         }
