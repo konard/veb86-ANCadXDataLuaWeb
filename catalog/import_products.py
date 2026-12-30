@@ -26,7 +26,7 @@ def upsert(db, table, keys, row):
 
 def load_device(db, make, item, kind):
     row = item.copy()
-    nested = {k: row.pop(k, []) for k in ('parameters', 'geometry', 'bom', 'compatibility', 'ratings')}
+    nested = {k: row.pop(k, []) for k in ('parameters', 'geometry', 'bom', 'compatibility', 'ratings', 'joints')}
     if not row['article'] or row['article'].startswith('DEMO-') or not row['source']:
         raise ValueError(row)
     row.setdefault('verified', False)
@@ -35,6 +35,7 @@ def load_device(db, make, item, kind):
     device, = db.execute('SELECT id FROM Device WHERE manufacturer=? AND article=?',
                          (make, row['article'])).fetchone()
     for key, table, fields in (
+            ('joints', 'JointConsumption', ('connection','component')),
             ('parameters', 'DeviceParameters', ('key',)),
             ('geometry', 'DeviceGeometry', ('kind', 'format')),
             ('bom', 'DeviceBOM', ('component', 'included')),
@@ -48,6 +49,8 @@ def load_device(db, make, item, kind):
                 record['parameters'] = json.dumps(record.get('parameters', {}))
             if key == 'compatibility':
                 record['condition'] = json.dumps(record.get('condition', []))
+            if record['verified'] and not record['source']:
+                raise ValueError('Verified entry requires source')
             upsert(db, table, ('device', *fields), record)
     if nested['ratings']:
         if kind != 'equipment':

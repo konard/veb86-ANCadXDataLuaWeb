@@ -120,6 +120,7 @@ public sealed class Products
             g["parameters"] = JObject.Parse((string)g["parameters"] ?? "{}");
         }
         card["bom"] = Read("DeviceBOM");
+        card["joints"] = Read("JointConsumption");
         card["links"] = Read("DeviceCompatibility");
         if (registry.Any(r => (string)r["code"] == key[0] && (string)r["kind"] == "equipment"))
             card["ratings"] = Read("ElectricalRatings");

@@ -28,6 +28,19 @@ def kit(page, **counts):
                  source=source('S5', page)) for code,n in counts.items()]
 
 
+# F5, p. 25. Number of sets #1 and additional screwless clamps for each section.
+wire_joints = {
+    50: {50:(2,0),100:(3,0),150:(3,1),200:(3,1),300:(4,1),400:(4,2),500:(4,2),600:(5,2)},
+    80: {80:(3,0),100:(3,1),150:(3,1),200:(3,1),300:(4,2),400:(4,2),500:(5,2),600:(5,2)},
+    100: {100:(3,1),150:(3,1),200:(3,1),300:(4,2),400:(5,2),500:(5,2),600:(5,2)}
+}
+
+
+def norm(connection, code, quantity, family, page):
+    return dict(connection=connection, component='DKC:'+code, quantity=quantity,
+                verified=True, source=source(family,page))
+
+
 sheet = {
     33: ('CPO 90°', 'elbow_h90', 100, 90), 34: ('CPO 45°', 'elbow_h45', 150, 45),
     35: ('CS 90°', 'elbow_v_inner', 115, 90), 36: ('CS 45°', 'elbow_v_inner', 150, 45),
@@ -72,12 +85,20 @@ def product(row, hdz):
         if family=='F5':
             params.extend([param('wireDiameter',t),param('meshWidth',50),param('meshPitch',100)])
             if not hdz:
+                sets,clamps=wire_joints[h][w]
+                d['joints']=[norm('CM000511','CM000511',sets,'F5',25),
+                             norm('FC37304','FC37304',2,'F5',25)]
+                if clamps:
+                    d['joints'].append(norm('FC37304','FC37307',clamps,'F5',25))
                 for target in ('FC37304','FC37306','FC34247','CM000511'):
                     d['compatibility'].append(link(target,'TRAY_CONNECTOR','F5',25))
         else:
             d['thickness']=t
         if family=='S5':
             d['perforated']=page<11
+            if not hdz:
+                d['joints']=[norm('male-female',part,3 if h==50 else 5,'S5',105)
+                             for part in ('CM010610','CM100600')]
     else:
         name,gen,r,angle=(sheet if family=='S5' else ladder)[page]
         d.update(generator=gen,deviceType=name,radius=r,angle=angle,
@@ -122,7 +143,7 @@ def catalog():
                            verified=True,**fields)
 
     for code,h in [('37301',50),('37303',80),('37305',100)]:
-        add('S5',64,code,'Connecting plate GTO','connector',height=h,thickness=0.8)
+        add('S5',64,code,'Connecting plate GTO','connector',height=h,thickness=0.8,length=65)
     for code,h in [('36480',50),('36500',80),('36510',100)]:
         add('S5',63,code,'Перегородка SEP','divider',height=h,length=3000,thickness=0.7)
     add('S5',88,'37501','PTCE grounding plate','plate')
@@ -133,9 +154,12 @@ def catalog():
     add('S5',53,'36562','DDT','fitting_cover',width=100,thickness=0.8,parameters=[param('width2',100),param('shape','tee_h')])
     add('S5',54,'37532','TSS','fitting_cover',width=100,height=50,thickness=1,parameters=[param('shape','tee_h')])
     add('S5',55,'37252','TS','fitting_cover',width=100,height=50,thickness=1,parameters=[param('shape','tee_h')])
+    add('S5',68,'37240','Заглушка цільна ТС','end_cap',width=50,height=50,thickness=1)
+    add('L5',11,'LG5000','Reinforced GTO L connector','connector',height=50,length=124,thickness=1.5)
+    add('F5',12,'FC34182','Console BM for Wire Tray','bracket',width=230,height=60,length=44,thickness=1.5)
     add('S5',68,'38500','Cover holder','holder',thickness=1.2)
     add('L5',11,'LG5200','External connector GTO LI','connector',height=50,length=350,thickness=2.5)
-    add('F5',11,'FC37004','Cover holder','holder')
+    add('F5',11,'FC37004','Cover holder','holder',width=9,height=9,length=20,material='Полипропилен')
     add('F5',13,'FC37306','Connecting plate with a hole in the center','connector',thickness=1.5)
     add('F5',14,'FC34247','Seven-hole connector','connector',thickness=1.5)
     add('F5',15,'FC37310','Монтажна плата','plate',width=70,length=141,height=25,thickness=2)
@@ -143,7 +167,10 @@ def catalog():
     add('F5',15,'FC37307','Screwless clamp for wire tray','connector')
     add('F5',16,'CM050620','Screw for mounting the wire cable tray M6×20','screw',width=6,height=6,length=20)
     add('F5',17,'CM170600','Washer for connecting the wire tray','washer')
-    add('F5',18,'CM000511','Комплект №1','connector')
+    add('F5',17,'CM180600','Four-leaf washer','washer')
+    add('F5',18,'CM000511','Комплект №1','connector',
+        bom=[dict(component='DKC:'+code,quantity=1,included=True,verified=True)
+             for code in ('CM050620','CM170600','CM180600','CM100600')])
 
     # Explicit columns of the H50 selection table (p. 76), in order of width.
     for w,perforated,solid,bend,tee,cover,lid in [
@@ -166,5 +193,11 @@ def catalog():
                     links.append(link(fitting,'TRAY_CONNECTOR','S5',76,'width','height','coating','profile'))
         if devices[bend]['width']==w:
             devices[bend]['compatibility'].append(link(lid,'FITTING_COVER','S5',76,'width'))
+    for d in devices.values():
+        if d.get('generator')=='straight' and d['family'] in ('L5','F5') and d.get('coating')!='HDZ':
+            width=d['width']
+            for cover in ('35520','35522','35523','35524','35525','35526','35527','35528'):
+                if devices[cover]['width']==width:
+                    d['compatibility'].append(link(cover,'TRAY_COVER',d['family'],10,'width'))
     data.update(version='13',devices=list(devices.values()))
     return data

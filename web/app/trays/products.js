@@ -8,28 +8,60 @@ function link(url, label) {
   return $("<a>").attr({href:url,target:"_blank",rel:"noopener noreferrer"}).text(label);
 }
 
+const labels = {
+  straight:"Прямой лоток",cover:"Крышка",divider:"Перегородка",connector:"Соединитель",plate:"Пластина",
+  extension:"Расширитель",end_cap:"Заглушка",elbow_h45:"Горизонтальный 45°",elbow_h90:"Горизонтальный 90°",
+  elbow_v_inner:"Внутренний",elbow_v_outer:"Внешний",elbow_v_up:"Подъём",elbow_v_down:"Спуск",
+  adjustable_elbow:"Изменяемый угол",hinge_elbow:"Шарнирный угол",tee_h:"Т-ответвитель",
+  tee_v:"Вертикальный Т",cross:"Крестовина",reducer:"Редукция",transition:"Переходник",
+  fitting_cover:"Фасонная крышка",support:"Опора",bracket:"Кронштейн",hanger:"Подвес",
+  fastener:"Крепёж",cable_bend_limiter:"Ограничитель изгиба",holder:"Держатель",marker:"Маркировка",
+  washer:"Шайба",screw:"Винт",angle:"Угол, °",radius:"Радиус, мм",thickness:"Толщина, мм",
+  perforated:"Перфорация",connectionType:"Соединение",profile:"Профиль",tail:"Вылет",wireDiameter:"Диаметр",
+  meshPitch:"Шаг сетки",meshWidth:"Ячейка",width2:"Ширина выхода",rungPitch:"Шаг траверс",
+  rungWidth:"Ширина траверс",rungThickness:"Толщина траверс",maxAngle:"Предельный угол",roll:"Разворот"
+};
+
+// Project the member axes returned by Lua. Only the viewing transform lives here.
 function preview(item) {
   const canvas = $("#product-view").prop("hidden",false)[0];
   const ctx = canvas.getContext("2d");
   const project = ([x,y,z]) => [x-y, (x+y)/2-z];
-  const points = item.members.flatMap(m => [project(m.a),project(m.b)]);
-  const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
-  const left = Math.min(...xs), top = Math.min(...ys);
-  const dx = Math.max(...xs)-left, dy = Math.max(...ys)-top;
-  const scale = Math.min(350/Math.max(1,dx),150/Math.max(1,dy));
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  ctx.strokeStyle="#126a81";
+  const faces=[];
   for (const m of item.members) {
-    ctx.lineWidth = Math.max(1,Math.min(12,Math.min(m.h,m.w)*scale));
-    ctx.beginPath();
-    for (const p of [m.a,m.b]) {
-      const [x,y] = project(p);
-      ctx.lineTo(210+(x-left-dx/2)*scale,95+(y-top-dy/2)*scale);
+    const [x,y,z]=m.b.map((v,i)=>v-m.a[i]);
+    const [u,v,w]=m.up;
+    const side=[v*z-w*y,w*x-u*z,u*y-v*x];
+    const half=side.map(n=>n*m.w/(2*Math.hypot(...side)));
+    const points=[];
+    for (const axis of [m.a,m.b])
+      for (const sign of [-1,1])
+        for (const top of [-1,1])
+          points.push(axis.map((n,i)=>n+sign*half[i]+top*m.h*m.up[i]/2));
+    for (const [idx,indices] of [[0,1,3,2],[4,5,7,6],[0,1,5,4],[2,3,7,6],[1,3,7,5],[0,2,6,4]].entries()) {
+      const corners=indices.map(i=>points[i]);
+      faces.push({points:corners.map(project),depth:corners.flat().reduce((a,b)=>a+b,0),
+        fill:["#6496a7","#6496a7","#368198","#368198","#a6d6df","#a6d6df"][idx]});
     }
+  }
+  const points=faces.flatMap(f=>f.points);
+  const xs=points.map(p=>p[0]), ys=points.map(p=>p[1]);
+  const left=Math.min(...xs), top=Math.min(...ys);
+  const dx=Math.max(...xs)-left, dy=Math.max(...ys)-top;
+  const scale=Math.min(380/Math.max(1,dx),160/Math.max(1,dy));
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle="#145069";
+  ctx.lineWidth=0.6;
+  for (const face of faces.sort((a,b)=>a.depth-b.depth)) {
+    ctx.beginPath();
+    for (const [x,y] of face.points)
+      ctx.lineTo(210+(x-left-dx/2)*scale,95+(y-top-dy/2)*scale);
+    ctx.closePath();
+    ctx.fillStyle=face.fill;
+    ctx.fill();
     ctx.stroke();
   }
 }
-
 export function products(action, operation, build, endpoint) {
   let offset=0, card;
   const filters=$("#product-search");
@@ -51,9 +83,9 @@ export function products(action, operation, build, endpoint) {
     if (!d.verified) details.prepend('<strong class="unverified">Характеристики не проверены</strong>');
     const list=$("<dl>").appendTo(details);
     for (const key of ["angle","radius","thickness","perforated"])
-      if (d[key]!=null) list.append($("<dt>").text(key),$("<dd>").text(d[key]));
+      if (d[key]!=null) list.append($("<dt>").text(labels[key]),$("<dd>").text(key==="perforated"?(d[key]?"Да":"Нет"):d[key]));
     for (const p of d.parameters)
-      list.append($("<dt>").text(p.key),$("<dd>").text(p.value+" "+p.unit+(p.verified?"":" · не проверено")).toggleClass("unverified",!p.verified));
+      list.append($("<dt>").text(labels[p.key] || p.key),$("<dd>").text(p.value+" "+p.unit+(p.verified?"":" · не проверено")).toggleClass("unverified",!p.verified));
     for (const rating of d.ratings || [])
       for (const key of ["current","voltage","poles","breakingCapacity","tripCurve","mounting"])
         if (rating[key]!=null) list.append($("<dt>").text(key),$("<dd>").text(rating[key]).toggleClass("unverified",!rating.verified));
@@ -73,7 +105,18 @@ export function products(action, operation, build, endpoint) {
     $("#product-view").prop("hidden",true);
     $("#product-tools").prop("hidden",!d.active || !d.verified || !d.generator);
     $("#product-wire").prop("hidden",d.family!=="F5" || d.generator!=="straight");
+    const modes=[...new Set(d.joints.filter(r=>r.verified).map(r=>r.connection))];
+    $("#product-connection").empty().append(new Option("По карточке",""),
+      ...modes.map(m=>new Option(m,m))).closest("label").prop("hidden",!modes.length);
+    if (modes.length) {
+      details.append("<h4>Расход на стык одинаковых секций</h4>");
+      for (const r of d.joints)
+        $("<div>").text(r.connection+" · "+r.quantity+" × "+r.component+" ").append(link(r.source,"↗")).appendTo(details);
+    }
     $("#product-form").val("");
+    $("#product-angle").closest("label").prop("hidden",!["adjustable_elbow","hinge_elbow"].includes(d.generator) && d.family!=="F5");
+    $("#mount-height").closest("label").prop("hidden",d.generator!=="fitting_cover");
+    $("#product-results").val(d.uid);
     $("#product-next").prop("disabled",!endpoint()?.point?.uid);
   }
 
@@ -98,15 +141,16 @@ export function products(action, operation, build, endpoint) {
     manufacturer.empty().append(catalogs.map(c=>new Option(c.name+" · "+c.version,c.code)));
     const groups=await rpc("generators");
     $("#product-generator").empty().append(new Option("Все",""),
-      ...[...groups.linear,...groups.fittings,...groups.mounting].map(g=>new Option(g,g)));
+      ...[...groups.linear,...groups.fittings,...groups.mounting].map(g=>new Option(labels[g]||g,g)));
     if (catalogs.length) await search();
+    else throw Error("Нет подключённых каталогов");
   }
   async function place(mode) {
     const start=mode==="preview" ? {point:{origin:[0,0,0]}} :
       mode==="next" ? endpoint() : await operation("pick_point",{});
     const form=$("#product-form").val();
     const batch=await request("trays.plan",{...start,uid:card.uid,layer:$("#tray-layer").val(),
-      continue:mode==="next",angle:Number($("#product-angle").val()),form:form || undefined,
+      continue:mode==="next",connection:$("#product-connection").val()||undefined,angle:Number($("#product-angle").val()),form:form || undefined,
       radius:Number($("#product-radius").val()),cut:form==="trim"?Number($("#product-cut").val()):undefined,
       mountHeight:Number($("#mount-height").val())});
     preview(batch.items[0]);

@@ -25,9 +25,9 @@ static class ProductChecks
         Check((string)(await Call("compatibility",new {uid="DKC:35262",target="DKC:35022",type="TRAY_ACCESSORY"}))["status"]=="unknown",
             "size alone is insufficient");
         var origin = JObject.Parse("{origin:[0,0,0],rotationDeg:0}");
-        Task<JToken> Plan(string article, JToken start=null, string form=null, string error=null) =>
+        Task<JToken> Plan(string article, JToken start=null, string form=null, string error=null, string connection=null) =>
             rpc("trays.plan",new {uid="DKC:"+article,layer="KNS",point=start??origin,@continue=start!=null,
-                angle=45,radius=150,cut=form=="trim"?(int?)500:null,form},error);
+                connection,angle=45,radius=150,cut=form=="trim"?(int?)500:null,form},error);
         await Plan("LX8304K",error:"не проверены");
         foreach (var (article,count) in new[] { ("35262",2), ("36002",2), ("36122",3), ("36182",4),
             ("36308",2), ("37519",3), ("36014",2), ("LL5020",2), ("LT5302",3), ("LX5302",4), ("LE5002",2) })
@@ -44,6 +44,9 @@ static class ProductChecks
                 "wire stock "+form);
         }
         var straight=await Plan("35262");
+        await rpc("trays.build_batch",new {items=straight["items"]},"Нет плана");
+        await rpc("trays.build_batch",straight,null);
+        await rpc("trays.build_batch",straight,"Обновите план");
         var port=straight["items"][0]["ports"][1];
         await Plan("35264",port,error:"порт");
         var fitting=await Plan("36002",port);
@@ -52,5 +55,18 @@ static class ProductChecks
         var rows=report["ui"]["tables"][0]["rows"];
         var screws=rows.Single(r=>(string)r["code"]=="CM010610");
         Check(rows.Count()==5 && (int)screws["quantity"]==12 && (int)screws["total"]==0,"included screws excluded from purchase");
+        foreach (var (stock,mode,component,n) in new[] {
+            ("FC5010","CM000511","CM000511",3), ("FC5010","FC37304","FC37304",2),
+            ("35262","male-female","CM010610",3) })
+        {
+            var first=await Plan(stock,connection:mode);
+            var a=await rpc("trays.build_batch",first,null);
+            var second=await Plan(stock,first["items"][0]["ports"][1],connection:mode);
+            var b=await rpc("trays.build_batch",second,null);
+            var handles=new[]{(string)a["items"][0]["handle"],(string)b["items"][0]["handle"]};
+            var spec=await rpc("SYNC_FROM_DWG",new {profile="trays",handles},null);
+            var line=spec["ui"]["tables"][0]["rows"].Single(r=>(string)r["code"]==component);
+            Check((int)line["quantity"]==n,"joint "+mode);
+        }
     }
 }

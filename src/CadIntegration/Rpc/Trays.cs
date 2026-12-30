@@ -12,6 +12,8 @@ internal sealed partial class CatalogModule
         public readonly string Id = Guid.NewGuid().ToString("N");
         public string Operation, Error;
         public object Result;
+        public string PlanId;
+        public JArray Plan, Outputs;
     }
     private readonly Dictionary<object, TraySession> traySessions = new();
 
@@ -24,9 +26,22 @@ internal sealed partial class CatalogModule
             throw new InvalidOperationException("Изменился активный чертёж.");
         if (command == "TRAYS.PLAN")
         {
+            if (args["uid"] != null && (bool?)args["continue"] == true)
+            {
+                int index = (int?)args["portIndex"] ?? 0;
+                if (index < 0 || session.Outputs == null || index >= session.Outputs.Count)
+                    throw new InvalidOperationException("Нет выходного порта изделия");
+                args["point"] = session.Outputs[index];
+            }
             var vertices = args["part"] == null && args["uid"] == null ? drawing.PathVertices() : new JArray();
             var plan = lua.Plan(Path.Combine(profiles, "trays"), vertices, args);
             plan["document"] = session.Id;
+            if (args["uid"] != null)
+            {
+                session.Plan = (JArray)plan["items"].DeepClone();
+                session.PlanId = Guid.NewGuid().ToString("N");
+                plan["planId"] = session.PlanId;
+            }
             return plan;
         }
         // A prompt or ACIS operation can outlast the HTTP deadline. Retrieve its
@@ -43,9 +58,24 @@ internal sealed partial class CatalogModule
         session.Error = null;
         try
         {
-            return session.Result = command == "TRAYS.PICK_POINT"
-                ? new { document = session.Id, point = drawing.PickPoint() }
-                : new { document = session.Id, items = drawing.Build(TrayPart.Parse(args["items"])) };
+            if (command == "TRAYS.PICK_POINT")
+                return session.Result = new { document = session.Id, point = drawing.PickPoint() };
+            var items = args["items"];
+            if (args["planId"] != null)
+            {
+                if (session.Plan == null || (string)args["planId"] != session.PlanId)
+                    throw new InvalidOperationException("Обновите план изделия");
+                items = session.Plan;
+            }
+            else if (items is JArray array)
+                foreach (var item in array)
+                    if (item["members"] != null || item["xdata"]?["TRAY_UID"] != null)
+                        throw new InvalidOperationException("Нет плана изделия");
+            var parts = TrayPart.Parse(items);
+            var result = drawing.Build(parts);
+            session.Outputs = session.Plan == items ? new JArray(parts[0].Ports) : null;
+            session.Plan = null;
+            return session.Result = new { document = session.Id, items = result };
         }
         catch (Exception error) { session.Error = error.Message; throw; }
     }

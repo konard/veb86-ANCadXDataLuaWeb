@@ -41,6 +41,14 @@ function product_plan(o)
         end
     end
     for _,v in ipairs(d.parameters) do if v.verified==1 then p[v.key]=v.value end end
+    if o.connection then
+        local found=false
+        for _,rule in ipairs(d.joints) do
+            if rule.verified==1 and rule.connection==o.connection then found=true end
+        end
+        assert(found,"Нет правила соединения")
+        p.connectionType=o.connection
+    end
     local kind = assert(p.generator,"Нет генератора")
     local cover = kind=="cover" or kind=="fitting_cover"
     if cover then kind = p.shape or "straight" end
@@ -49,7 +57,7 @@ function product_plan(o)
         kind=({trim="straight",bend="adjustable_elbow",turn_h="elbow_h90",turn_v="elbow_v_down",
             branch="tee_h",cross_wire="cross"})[o.form]
     end
-    local w,h = positive(p.width1 or p.width or (kind=="divider" and p.thickness),"width"),
+    local w,h = positive(p.width1 or p.width or ((kind=="divider" or kind=="connector") and p.thickness),"width"),
         positive(p.height1 or p.height or (cover and o.mountHeight),"height")
     local l = p.length or 0
     if o.cut then
@@ -59,7 +67,7 @@ function product_plan(o)
     local wire = d.family=="F5" and not cover and d.generator=="straight"
     local ladder = d.family=="L5" and not cover
     local t = positive(wire and p.wireDiameter or p.wallThickness or p.thickness or
-        (kind=="screw" and w),"thickness")
+        ((kind=="screw" or kind=="holder") and w),"thickness")
     local r = o.form and o.radius or p.radius
     local tail = p.tail or 0
     if kind=="adjustable_elbow" and p.maxAngle then
@@ -213,12 +221,15 @@ function product_plan(o)
     elseif kind=="support" or kind=="bracket" or kind=="hanger" then
         beam({0,-w/2,-t/2},{0,w/2,-t/2},positive(l,"length"),t,Z)
         beam({0,-w/2,0},{0,-w/2,-h},l,t,Y)
-    elseif kind=="plate" or has(groups.mounting,kind) then
+    elseif kind=="plate" then
+        beam({0,0,t/2},{positive(l,"length"),0,t/2},w,t,Z)
+        beam({0,0,h/2},{t,0,h/2},w,h,Z)
+    elseif has(groups.mounting,kind) then
         beam(O,{positive(l,"length"),0,0},w,h,Z,kind=="screw" or kind=="washer" or kind=="fastener")
     else error("Нет генератора "..kind) end
     local item={genType=d.generator or p.generator,origin=pt.origin,direction=x,up=z,layer=o.layer,
         dims={w=w,h=h,wall=t,l=l,r=r or 0},members=members,ports=ports,
         xdata={DEVICE_Code=d.article,DEVICE_Name=d.name or d.article,DEVICE_Manufacturer=d.manufacturer,
-            TRAY_UID=d.uid,TRAY_SERIES=d.series,TRAY_Category=d.category,TRAY_Form=o.form}}
+            TRAY_UID=d.uid,TRAY_SERIES=d.series,TRAY_Category=d.category,TRAY_Form=o.form,TRAY_Connection=p.connectionType}}
     return {items={item},counts={[d.name or d.article]=1}}
 end

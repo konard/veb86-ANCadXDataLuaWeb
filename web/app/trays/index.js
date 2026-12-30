@@ -54,7 +54,7 @@ function filter() {
 async function load() {
   cards = [];
   filter();
-  const {paths,activePath} = await request("catalog.list_dbs");
+  const {paths,activePath} = await request("catalog.list_dbs",{keys:true});
   database = activePath;
   $("#tray-db").empty().append(paths.map(p => new Option(p.split(/[\\/]/).pop(),p,false,p === database)));
   const root = (await request("catalog.get_tree",{database})).categories.find(c => c.code === "KNS");
@@ -104,7 +104,7 @@ async function specification() {
 }
 
 async function build(batch, append) {
-  const result = await operation("build_batch",{document:batch.document,items:batch.items});
+  const result = await operation("build_batch",{document:batch.document,planId:batch.planId,items:batch.planId?undefined:batch.items});
   clearPlan();
   all = false;
   handles = [...(append ? handles || [] : []), ...result.items.map(i => i.handle)];
@@ -133,7 +133,7 @@ for (const [key,title,path] of parts) {
     .appendTo("#tray-parts");
 }
 $("#tray-db").on("change",action(async () => {
-  await request("catalog.select_db",{path:$("#tray-db").val()});
+  await request("catalog.select_db",{keys:true,path:$("#tray-db").val()});
   return load();
 }));
 $("#tray-type,#tray-size,#tray-coat").on("change",filter);
@@ -160,4 +160,4 @@ $("#tray-export").on("click",action(async () => {
 }));
 export const trays = action(load);
 
-products(action,operation,build,()=>last && {document:last.document,point:last.ports[$("#tray-port").val()]});
+products(action,operation,build,()=>last && {document:last.document,portIndex:Number($("#tray-port").val()),point:last.ports[$("#tray-port").val()]});

@@ -32,3 +32,7 @@ CREATE TABLE IF NOT EXISTS DeviceCompatibility(
  condition TEXT, incompatible INTEGER DEFAULT 0, source TEXT NOT NULL, verified INTEGER NOT NULL,
  UNIQUE(device,target,type));
 PRAGMA user_version=1;
+CREATE TABLE IF NOT EXISTS JointConsumption(
+ device INTEGER REFERENCES Device, connection TEXT NOT NULL, component TEXT NOT NULL,
+ quantity REAL NOT NULL CHECK(quantity>0), source TEXT NOT NULL, verified INTEGER NOT NULL,
+ PRIMARY KEY(device,connection,component));

@@ -60,9 +60,18 @@ internal sealed partial class CatalogModule : IDisposable
         return File.Exists(path) ? path : throw new ArgumentException("Нет файла " + file);
     }
 
+    // Existing plug-ins can still pass full paths. The widget uses session-local keys.
+    private readonly Dictionary<string,string> databaseKeys = new();
+    private string Key(string path)
+    {
+        if (!databaseKeys.TryGetValue(path, out var id))
+            databaseKeys[path] = id = Guid.NewGuid().ToString("N") + "/" + Path.GetFileName(path);
+        return id;
+    }
+
     private object Execute(string command, JObject args)
     {
-        if (args["database"] is JValue db && db.Type == JTokenType.String && (string)db != catalog.ActivePath)
+        if (args["database"] is JValue db && db.Type == JTokenType.String && (string)db != catalog.ActivePath && (string)db != Key(catalog.ActivePath))
             throw new InvalidOperationException("База изменена в другом окне. Обновите страницу.");
         if (command.StartsWith("TRAYS.", StringComparison.Ordinal)) return Trays(command, args);
         var products = lua.Products;
@@ -79,11 +88,14 @@ internal sealed partial class CatalogModule : IDisposable
             case "CATALOG.GEOMETRY": return new { geometry = products.Card(uid)["geometry"] };
             case "CATALOG.GENERATORS": return lua.Generators(Path.Combine(profiles, "trays"));
             case "CATALOG.SELECT_DB":
-                catalog.SelectDatabase((string)args["path"]);
+                var selected = (string)args["path"];
+                catalog.SelectDatabase(databaseKeys.FirstOrDefault(p => p.Value == selected).Key ?? selected);
                 pending.Clear();
                 goto case "CATALOG.LIST_DBS";
             case "CATALOG.LIST_DBS":
-                return new { paths = catalog.ListDatabases(), activePath = catalog.ActivePath,
+                bool keys = (bool?)args["keys"] == true;
+                return new { paths = catalog.ListDatabases().Select(p => keys ? Key(p) : p).ToArray(),
+                    activePath = keys ? Key(catalog.ActivePath) : catalog.ActivePath,
                     profiles = Directory.GetDirectories(profiles).Where(p => File.Exists(Path.Combine(p, "map_catalog.lua")))
                         .Select(Path.GetFileName).OrderBy(p => p) };
             case "CATALOG.GET_TREE": return new { categories = catalog.Tree() };

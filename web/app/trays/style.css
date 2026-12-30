@@ -35,3 +35,7 @@
 #product-detail button { margin:2px 0; padding:4px 8px }
 #product-view { background:var(--wash); margin-top:12px }
 .unverified { color:#985004 }
+#product-panel [hidden] { display:none }
+#product-detail button { font-size:13px }
+#product-detail h4 ~ div { font-size:13px }
+#product-detail dd { margin:0 }
