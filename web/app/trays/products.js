@@ -9,7 +9,7 @@ function link(url, label) {
 }
 
 const labels = {
-  reduction:"Сужение",shape:"Форма",straight:"Прямой лоток",cover:"Крышка",divider:"Перегородка",connector:"Соединитель",plate:"Пластина",
+  bodyWidth:"Ширина вставки",bodyHeight:"Высота вставки",reduction:"Сужение",shape:"Форма",straight:"Прямой лоток",cover:"Крышка",divider:"Перегородка",connector:"Соединитель",plate:"Пластина",
   extension:"Расширитель",end_cap:"Заглушка",elbow_h45:"Горизонтальный 45°",elbow_h90:"Горизонтальный 90°",
   elbow_v_inner:"Внутренний",elbow_v_outer:"Внешний",elbow_v_up:"Подъём",elbow_v_down:"Спуск",
   adjustable_elbow:"Изменяемый угол",hinge_elbow:"Шарнирный угол",tee_h:"Т-ответвитель",
@@ -104,7 +104,9 @@ export function products(action, operation, build, endpoint) {
     }
     $("#product-view").prop("hidden",true);
     $("#product-tools").prop("hidden",!d.active || !d.verified || !d.generator);
-    $("#product-wire").prop("hidden",d.family!=="F5" || d.generator!=="straight");
+    const wire=d.family==="F5" || d.parameters.some(p=>p.key==="profile" && p.verified && p.value==="wire");
+    $("#product-wire").prop("hidden",!wire || d.generator!=="straight");
+    $("#product-wall").val("").closest("label").prop("hidden",d.generator!=="extension" || !!d.thickness);
     const modes=[...new Set(d.joints.filter(r=>r.verified).map(r=>r.connection))];
     $("#product-connection").empty().append(new Option("По карточке",""),
       ...modes.map(m=>new Option(m,m))).closest("label").prop("hidden",!modes.length);
@@ -114,7 +116,7 @@ export function products(action, operation, build, endpoint) {
         $("<div>").text(r.connection+" · "+r.quantity+" × "+r.component+" ").append(link(r.source,"↗")).appendTo(details);
     }
     $("#product-form").val("");
-    $("#product-angle").closest("label").prop("hidden",!["adjustable_elbow","hinge_elbow"].includes(d.generator) && d.family!=="F5");
+    $("#product-angle").closest("label").prop("hidden",!["adjustable_elbow","hinge_elbow"].includes(d.generator) && !wire);
     $("#product-inlet").closest("label").prop("hidden",!d.parameters.some(p=>p.key==="reduction"));
     $("#mount-height").closest("label").prop("hidden",d.generator!=="fitting_cover" || !!d.height);
     $("#product-results").val(d.uid);
@@ -173,7 +175,7 @@ export function products(action, operation, build, endpoint) {
     const batch=await request("trays.plan",{...start,uid:card.uid,layer:$("#tray-layer").val(),
       continue:mode==="next",connection:$("#product-connection").val()||undefined,angle:Number($("#product-angle").val()),form:form || undefined,
       radius:Number($("#product-radius").val()),cut:form==="trim"?Number($("#product-cut").val()):undefined,
-      inlet:Number($("#product-inlet").val()),mountHeight:Number($("#mount-height").val())});
+      wallThickness:Number($("#product-wall").val()),inlet:Number($("#product-inlet").val()),mountHeight:Number($("#mount-height").val())});
     preview(batch.items[0]);
     if (mode==="preview") return "Портов · "+batch.items[0].ports.length;
     return build(batch,mode==="next");

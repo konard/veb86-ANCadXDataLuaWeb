@@ -7,7 +7,7 @@ from pathlib import Path
 out = csv.writer(sys.stdout, lineterminator='\n')
 out.writerow('family page height width thickness second length article hdz'.split())
 seen = set()
-for family,pages in (('S5',[*range(8,14),33,34,35,36,37,38,41,42,43,44,45,46,48,49,50,51,52,56]),
+for family,pages in (('S5',[*range(8,14),33,34,35,36,37,38,40,41,42,43,44,45,46,48,49,50,51,52,56]),
                      ('L5',[7,8,9,*range(18,25)]), ('F5',[7,8,9])):
     for page in pages:
         height = None
@@ -29,6 +29,8 @@ for family,pages in (('S5',[*range(8,14),33,34,35,36,37,38,41,42,43,44,45,46,48,
             if page<14:
                 thickness = values[1].replace(',','.')
                 length=3000
+            elif page==40:
+                length=600
             elif page==56:
                 second,length=values[1:3]
             elif page in (51,52):
@@ -54,3 +56,13 @@ with open('catalog/ladder.csv','w',newline='',encoding='utf8') as file:
         assert len(stock)==10 and len(fits)==70 and len(lids)==60
         for i,key in enumerate(stock):
             out.writerow([page,key,' '.join(fits[7*i:7*i+7]),' '.join(lids[6*i:6*i+6])])
+
+# Collect only literal S5 order codes printed in each selection table.
+with open('catalog/sheet.csv','w',newline='',encoding='utf8') as file:
+    out=csv.writer(file,lineterminator='\n')
+    out.writerow(['page','height','codes'])
+    for page in range(76,88):
+        text=Path(sys.argv[1],f'S5-{page}.txt').read_text(encoding='utf8')
+        height=re.search(r'\bH(50|80|100)\b',text)[1]
+        codes=re.findall(r'\b3\d{4}(?:HDZ)?\b',text)
+        out.writerow([page,height,' '.join(dict.fromkeys(codes))])

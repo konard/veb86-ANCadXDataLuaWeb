@@ -99,6 +99,12 @@ def product(row, hdz):
             if not hdz:
                 d['joints']=[norm('male-female',part,3 if h==50 else 5,'S5',105)
                              for part in ('CM010610','CM100600')]
+    elif page==40:
+        name='Telescopic expander'
+        d.update(generator='extension',deviceType=name,
+                 description='Толщина стенки не проверена. Для схемы укажите проектное значение. '
+                             'Ограничения по исполнению, пролёту и дополнительной опоре см. на стр. 40.')
+        params.extend([param('bodyWidth',w-2),param('bodyHeight',h-9)])
     else:
         name,gen,r,angle=(sheet if family=='S5' else ladder)[page]
         d.update(generator=gen,deviceType=name,radius=r,angle=angle,
@@ -151,7 +157,6 @@ def catalog():
     add('S5',105,'CM010610','Phillips head screw M6×10','screw',width=6,height=6,length=10)
     add('S5',105,'CM030508','Screw for electrical connection M5×8','screw',width=5,height=5,length=8)
     add('S5',105,'CM100600','Knurled nut M6','fastener')
-    add('S5',40,'35262600','Telescopic expander','extension',width=100,height=50,length=600)
     add('S5',53,'37378','DDS','fitting_cover',width=100,thickness=0.8,parameters=[param('width2',50),param('shape','tee_v')])
     add('S5',53,'36562','DDT','fitting_cover',width=100,thickness=0.8,parameters=[param('width2',100),param('shape','tee_h')])
     add('S5',54,'37532','TSS','fitting_cover',width=100,height=50,thickness=1,parameters=[param('shape','tee_v')])
@@ -168,7 +173,7 @@ def catalog():
             add('L5',13,code,'Reduction elements','reducer',height=h,thickness=1.2,length=126+delta,
                 coating='Сендзимир',material='Сталь',parameters=[param('reduction',delta),param('profile','ladder'),
                 param('connectionType','GTO LI')],description='Односторонняя редукция. Длина по развёртке.',
-                bom=[dict(component='DKC:'+part,quantity=count,included=False,verified=True,source=source('L5',37))
+                compatibility=[],bom=[dict(component='DKC:'+part,quantity=count,included=False,verified=True,source=source('L5',37))
                      for part,count in [(connector,1),('CM010610',n),('CM110600',n),('CM220600',n)]])
     with (here/'ladder.csv').open(encoding='utf8') as rows:
         for row in csv.DictReader(rows):
@@ -190,6 +195,9 @@ def catalog():
                 for other in devices.values():
                     if other.get('generator')=='reducer' and other['family']=='L5' and other['height']==tray['height']:
                         delta=other['parameters'][0]['value']
+                        if tray['width']+delta<=600:
+                            other['compatibility'].append(dict(link(tray['article'],'TRAY_CONNECTOR','L5',37,
+                                'height','profile','coating','connectionType'),verified=False))
                         if tray['width']-delta>=200:
                             tray['compatibility'].append(link(other['article'],'TRAY_CONNECTOR','L5',37,'height','profile','coating'))
                 if tray['height']>50:
@@ -210,23 +218,50 @@ def catalog():
         bom=[dict(component='DKC:'+code,quantity=1,included=True,verified=True)
              for code in ('CM050620','CM170600','CM180600','CM100600')])
 
-    # Explicit columns of the H50 selection table (p. 76), in order of width.
-    for w,perforated,solid,bend,tee,cover in [
-        (50,'35260','35020','36000','36120','35520'),
-        (100,'35262','35022','36002','36122','35522'),
-        (150,'35263','35023','36003','36123','35523'),
-        (200,'35264','35024','36004','36124','35524'),
-        (300,'35265','35025','36005','36125','35525'),
-        (400,'35266','35026','36006','36126','35526'),
-        (500,'35267','35027','36007','36127','35527'),
-        (600,'35268','35028','36001','36128','35528')]:
-        add('S5',32,cover,'Кришка на прямий елемент','cover',width=w,length=3000,height=15,thickness=0.6)
-        for tray in (perforated,solid):
-            links=devices[tray]['compatibility']
-            links.append(link(cover,'TRAY_COVER','S5',76,'width'))
-            for fitting in (bend,tee):
-                if devices[fitting]['width']==w:
-                    links.append(link(fitting,'TRAY_CONNECTOR','S5',76,'width','height','coating','profile'))
+    # S5 pp. 76–87 are four consecutive selection tables per side height.
+    # Only use exact printed codes, including the finish suffix.
+    for width,code in zip((50,80,100,150,200,300,400,500,600),'35520 35521 35522 35523 35524 35525 35526 35527 35528'.split()):
+        for suffix in ('','HDZ'):
+            add('S5',32,code+suffix,'Кришка на прямий елемент','cover',width=width,length=3000,
+                height=15,thickness=0.6,coating=suffix or 'Сендзимир')
+    sheet_trays=[]
+    with (here/'sheet.csv').open(encoding='utf8') as rows:
+        for row in csv.DictReader(rows):
+            page=int(row['page'])
+            items=[devices[c] for c in row['codes'].split() if c in devices]
+            if page in (76,80,84):
+                stock=[d for d in items if d.get('generator')=='straight' and d['height']==int(row['height'])]
+                sheet_trays.extend(stock)
+            for tray in stock:
+                for item in items:
+                    if (item.get('width')!=tray['width'] or item.get('coating')!=tray['coating']
+                            or item.get('generator')=='straight'):
+                        continue
+                    if item['generator']=='cover':
+                        tray['compatibility'].append(link(item['article'],'TRAY_COVER','S5',page,'width','coating'))
+                    elif item.get('height')==tray['height'] and item.get('category')=='Фасонные элементы':
+                        tray['compatibility'].append(link(item['article'],'TRAY_CONNECTOR','S5',page,
+                            'width','height','profile','coating','connectionType'))
+
+    # A reducer or unequal tee has two nominal widths. These are calculated
+    # candidates. Lua still checks the dimensions of the selected physical port.
+    for item in devices.values():
+        if item.get('deviceType') not in ('RRC','TDSA','TDSR','Telescopic expander'):
+            continue
+        if item['generator']=='extension' and item['coating']!='Сендзимир':
+            continue
+        page=int(item['source'].split('#page=')[1])
+        outlet=next((p['value'] for p in item['parameters'] if p['key']=='width2'),item['width'])
+        for tray in sheet_trays:
+            if tray['height']!=item['height'] or tray['coating']!=item['coating']:
+                continue
+            fields=('height','profile','coating','material','connectionType')
+            if tray['width']==item['width']:
+                tray['compatibility'].append(dict(link(item['article'],'TRAY_CONNECTOR','S5',page,'width',*fields),
+                                                  verified=False))
+            if outlet!=item['width'] and tray['width']==outlet:
+                item['compatibility'].append(dict(link(tray['article'],'TRAY_CONNECTOR','S5',page,*fields),
+                                                  verified=False))
     # Pair only the catalogued shapes and finishes. The B600 entry for
     # the two CPO covers is absent from the packing list on p. 88.
     for page,shape,radius,tail,codes in [

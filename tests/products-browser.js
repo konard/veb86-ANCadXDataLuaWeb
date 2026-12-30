@@ -34,6 +34,9 @@ async page => {
   await page.locator("#product-panel").screenshot({path:"docs/screenshots/products.png"});
   const [download] = await Promise.all([page.waitForEvent("download"),click("#tray-export")]);
   if (await download.failure()) throw Error("Excel");
+  await search("35262600");
+  await page.fill("#product-wall","0.7");
+  await click("#product-preview");
   await search("FC5010");
   await page.selectOption("#product-form","turn_h");
   await page.fill("#product-radius","150");

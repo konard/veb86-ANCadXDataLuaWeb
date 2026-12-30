@@ -87,6 +87,23 @@ static class ProductChecks
             Check((string)item["xdata"]["DEVICE_Code"]=="FC5010" && item["members"].All(m=>(bool)m["round"]),
                 "wire stock "+form);
         }
+        await Plan("35262600",error:"толщина стенки");
+        var extension=(await rpc("trays.plan",new {uid="DKC:35262600",point=origin,layer="KNS",wallThickness=0.7},null))["items"][0];
+        Check((int)extension["members"][2]["w"]==98 && (int)extension["members"][0]["h"]==41 &&
+              (int)extension["ports"][1]["width"]==100 && (double)extension["xdata"]["TRAY_ProjectWall"]==0.7,
+              "extension profile and project wall");
+        foreach (var (start,adapter,end) in new[] {
+            ("LL5030","LR5100","LL5020"), ("35262","36308","35260"), ("35301","37601","35302") })
+        {
+            var first=await Plan(start);
+            await rpc("trays.build_batch",first,null);
+            var middle=await Plan(adapter,first["items"][0]["ports"][1]);
+            await rpc("trays.build_batch",middle,null);
+            var last=await rpc("trays.plan",new {uid="DKC:"+end,layer="KNS",@continue=true,
+                portIndex=adapter=="37601"?1:0},null);
+            var outlet=middle["items"][0]["ports"].Last();
+            Check(JToken.DeepEquals(last["items"][0]["origin"],outlet["origin"]),"route through "+adapter);
+        }
         var straight=await Plan("35262");
         await rpc("trays.build_batch",new {items=straight["items"]},"Нет плана");
         await rpc("trays.build_batch",straight,null);

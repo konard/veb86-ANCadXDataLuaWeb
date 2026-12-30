@@ -53,7 +53,7 @@ function product_plan(o)
     local cover = kind=="cover" or kind=="fitting_cover"
     if cover then kind = p.shape or "straight" end
     if o.form then
-        assert(d.family=="F5" and d.generator=="straight" and has(groups.forming,o.form),"Формирование только для сетки")
+        assert((p.profile=="wire" or d.family=="F5") and d.generator=="straight" and has(groups.forming,o.form),"Формирование только для сетки")
         kind=({trim="straight",bend="adjustable_elbow",turn_h="elbow_h90",turn_v="elbow_v_down",
             branch="tee_h",cross_wire="cross"})[o.form]
     end
@@ -68,9 +68,14 @@ function product_plan(o)
         assert(o.cut>0 and o.cut<=l and kind=="straight","Длина заготовки")
         l=o.cut
     end
-    local wire = d.family=="F5" and not cover and d.generator=="straight"
-    local ladder = d.family=="L5" and not cover
-    local t = positive(wire and p.wireDiameter or p.wallThickness or p.thickness or
+    local projectWall
+    if kind=="extension" and not (p.wallThickness or p.thickness) then
+        projectWall=positive(o.wallThickness,"толщина стенки по проекту")
+        assert(projectWall*2<math.min(p.bodyWidth or w,p.bodyHeight or h),"Толщина стенки")
+    end
+    local wire = (p.profile=="wire" or d.family=="F5") and not cover and d.generator=="straight"
+    local ladder = (p.profile=="ladder" or d.family=="L5") and not cover
+    local t = positive(wire and p.wireDiameter or p.wallThickness or p.thickness or projectWall or
         ((kind=="screw" or kind=="holder") and w),"thickness")
     local r = o.form and o.radius or p.radius
     local tail = p.tail or 0
@@ -174,7 +179,11 @@ function product_plan(o)
     end
     port(O,{-1,0,0},Z,w,h)
     if o.continue then joint(pt,ports[1]) end
-    if kind=="straight" or kind=="extension" then
+    if kind=="extension" then
+        local finish={positive(l,"length"),0,0}
+        span(station(O,X,Z,p.bodyWidth,p.bodyHeight),station(finish,X,Z,p.bodyWidth,p.bodyHeight))
+        port(finish,X,Z,w,h)
+    elseif kind=="straight" then
         run(O,X,Z,l)
     elseif p.reduction then
         -- One folded side and an opposing GTO L connector (L5 pp. 13, 37).
@@ -289,6 +298,6 @@ function product_plan(o)
     local item={genType=d.generator or p.generator,origin=pt.origin,direction=x,up=z,layer=o.layer,
         dims={w=w,h=h,wall=t,l=l,r=r or 0},members=members,ports=ports,
         xdata={DEVICE_Code=d.article,DEVICE_Name=d.name or d.article,DEVICE_Manufacturer=d.manufacturer,
-            TRAY_UID=d.uid,TRAY_SERIES=d.series,TRAY_Category=d.category,TRAY_Form=o.form,TRAY_Connection=p.connectionType}}
+            TRAY_UID=d.uid,TRAY_ProjectWall=projectWall,TRAY_SERIES=d.series,TRAY_Category=d.category,TRAY_Form=o.form,TRAY_Connection=p.connectionType}}
     return {items={item},counts={[d.name or d.article]=1}}
 end
