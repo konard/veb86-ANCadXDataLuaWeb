@@ -24,6 +24,7 @@ async page => {
   };
   await search("LX8304K");
   if (await page.isVisible("#product-tools")) throw Error("unchecked product");
+  if (!(await page.innerText("#product-detail")).includes("не проверено × не проверено")) throw Error("unknown dimensions");
   await search("35262");
   await click("#product-preview");
   await click("#product-pick");

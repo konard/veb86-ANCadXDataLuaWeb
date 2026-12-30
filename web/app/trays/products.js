@@ -76,7 +76,7 @@ export function products(action, operation, build, endpoint) {
     card=d;
     details.empty().append($("<h3>").text(d.uid+" · "+(d.name || "Наименование не проверено")),
       $("<p>").text([d.series,d.category,d.deviceType,d.material,d.coating].filter(Boolean).join(" · ")),
-      $("<p>").text("Ш × В × Д, мм · "+[d.width,d.height,d.length].map(n=>n??"—").join(" × ")),
+      $("<p>").text("Ш × В × Д, мм · "+[d.width,d.height,d.length].map(n=>n??"не проверено").join(" × ")),
       link(d.source,"Источник ↗"));
     if (d.description) details.append($("<p>").text(d.description));
     if (/^https:\/\//i.test(d.image)) details.append($("<img>").attr({src:d.image,alt:d.article,referrerpolicy:"no-referrer"}));
@@ -88,7 +88,7 @@ export function products(action, operation, build, endpoint) {
       list.append($("<dt>").text(labels[p.key] || p.key),$("<dd>").text(p.value+" "+p.unit+(p.verified?"":" · не проверено")).toggleClass("unverified",!p.verified));
     for (const rating of d.ratings || [])
       for (const key of ["current","voltage","poles","breakingCapacity","tripCurve","mounting"])
-        if (rating[key]!=null) list.append($("<dt>").text(key),$("<dd>").text(rating[key]).toggleClass("unverified",!rating.verified));
+        if (rating[key]!=null) list.append($("<dt>").text(key),$("<dd>").text(rating[key]+(rating.verified?"":" · Не проверено")).toggleClass("unverified",!rating.verified));
     for (const g of d.geometry) details.append(link(g.filePath,"Модель "+g.format+(g.verified?"":" · не проверено")+" ↗"));
     for (const [title,lines] of [["Аксессуары",accessories],["Комплектность",d.bom]]) {
       details.append($("<h4>").text(title));
@@ -110,10 +110,11 @@ export function products(action, operation, build, endpoint) {
     const modes=[...new Set(d.joints.filter(r=>r.verified).map(r=>r.connection))];
     $("#product-connection").empty().append(new Option("По карточке",""),
       ...modes.map(m=>new Option(m,m))).closest("label").prop("hidden",!modes.length);
-    if (modes.length) {
+    if (d.joints.length) {
       details.append("<h4>Расход на стык одинаковых секций</h4>");
       for (const r of d.joints)
-        $("<div>").text(r.connection+" · "+r.quantity+" × "+r.component+" ").append(link(r.source,"↗")).appendTo(details);
+        $("<div>").text(r.connection+" · "+r.quantity+" × "+r.component+(r.verified?" ":" · Не проверено "))
+          .toggleClass("unverified",!r.verified).append(link(r.source,"↗")).appendTo(details);
     }
     if (d.forming.length) details.append("<h4>Расход при формировании</h4>");
     for (const r of d.forming) {
