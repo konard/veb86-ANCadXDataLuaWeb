@@ -19,7 +19,7 @@ parser.add_argument("--widgets", action="store_true", help="only stage browser a
 parser.add_argument("--external-http", action="store_true", help="only build the plain bundle without AcadHttpServer")
 args = parser.parse_args()
 
-subprocess.run([sys.executable, "catalog/import_products.py", "data", "catalog/dkc.json", "catalog/equipment.json"], check=True)
+subprocess.run([sys.executable, "catalog/import_products.py", "data", "catalog/equipment.json", "--combitech"], check=True)
 widget = Path("web/widgets/ancad-web")
 if not args.reuse_widgets:
     vendor = Path("widgets/ancad-web/vendor")

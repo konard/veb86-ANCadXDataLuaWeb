@@ -1,0 +1,41 @@
+"""Extract primary and HDZ order codes from read_dkc.py layout files."""
+import csv
+import re
+import sys
+from pathlib import Path
+
+out = csv.writer(sys.stdout, lineterminator='\n')
+out.writerow('family page height width thickness second length article hdz'.split())
+seen = set()
+for family,pages in (('S5',[*range(8,14),33,34,35,36,37,38,41,42,43,44,45,46,48,49,50,51,52,56]),
+                     ('L5',[7,8,9,*range(18,25)]), ('F5',[7,8,9])):
+    for page in pages:
+        height = None
+        for line in Path(sys.argv[1],f'{family}-{page:02}.txt').read_text().splitlines():
+            line = ' '.join(line.split())
+            if re.fullmatch('H(50|80|100)', line):
+                height = int(line[1:])
+            if not height or not re.match('[0-9]',line):
+                continue
+            match = re.search(r' (\w+) \1HDZ\b',line)
+            if not match:
+                continue
+            code = match[1]
+            if code.startswith(('38','LK')):
+                continue
+            values = line[:match.start()].removeprefix('3000 ').split()
+            width = values[0].rstrip('*')
+            length,second,thickness = '', '', ''
+            if page<14:
+                thickness = values[1].replace(',','.')
+                length=3000
+            elif page==56:
+                second,length=values[1:3]
+            elif page in (51,52):
+                width,second=values[-3:-1]
+            elif page==41:
+                length=values[1]
+            if code in seen:
+                continue
+            seen.add(code)
+            out.writerow([family,page,height,width,thickness,second,length,code,code+'HDZ'])

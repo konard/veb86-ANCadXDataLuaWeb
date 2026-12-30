@@ -84,9 +84,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=Path)
     parser.add_argument('files', nargs='*', type=Path)
+    parser.add_argument('--combitech', action='store_true')
     parser.add_argument('--disable')
     parser.add_argument('--enable')
     args = parser.parse_args()
+    if args.combitech:
+        from combitech import catalog
+        register(args.root, catalog())
     for path in args.files:
         register(args.root, json.loads(path.read_text(encoding='utf8')))
     for active, code in enumerate((args.disable, args.enable)):
