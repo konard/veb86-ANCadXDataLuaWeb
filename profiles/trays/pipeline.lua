@@ -6,7 +6,9 @@ function main(entities, catalog, context)
         id="trays", title="Спецификация КНС", rows=rows, columns={
             {field="code",title="Артикул"}, {field="name",title="Наименование"},
             {field="manufacturer",title="Изготовитель"}, {field="quantity",title="Установлено"},
-            {field="total",title="С запасом, шт"}, {field="length",title="С запасом, м"}
+            {field="total",title="С запасом, шт"}, {field="length",title="С запасом, м"},
+            {field="series",title="Серия"}, {field="category",title="Категория"},
+            {field="role",title="Комплектность"}, {field="source",title="Источник нормы"}
         }
     }}}}
 end

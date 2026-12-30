@@ -1,0 +1,184 @@
+local groups = {
+    linear={"straight","cover","divider","connector","plate","extension","end_cap"},
+    fittings={"elbow_h45","elbow_h90","elbow_v_inner","elbow_v_outer","elbow_v_up","elbow_v_down",
+        "adjustable_elbow","hinge_elbow","tee_h","tee_v","cross","reducer","transition","fitting_cover"},
+    mounting={"support","bracket","hanger","fastener","cable_bend_limiter","holder","marker","washer","screw"},
+    forming={"trim","bend","turn_h","turn_v","branch","cross_wire"}
+}
+
+function generators() return groups end
+
+local function has(list, key)
+    for _,v in ipairs(list) do if key == v then return true end end
+end
+
+local function positive(n, key)
+    assert(type(n)=="number" and n>0, "Не задан параметр "..key)
+    return n
+end
+
+local function joint(a,b)
+    assert(dot(a.direction,b.direction)<-0.999999 and dot(a.up,b.up)>0.999999,"Направление порта")
+    for _,k in ipairs({"width","height","profile","family","connectionType","material","coating"}) do
+        assert(a[k] and a[k]==b[k],"Не совпадает порт: "..k)
+    end
+    if a.uid~=b.uid then
+        local status = catalog.compatible(a.uid,b.uid,"TRAY_CONNECTOR")
+        if status=="unknown" then status=catalog.compatible(b.uid,a.uid,"TRAY_CONNECTOR") end
+        assert(status=="confirmed" or status=="calculated","Совместимость не установлена")
+    end
+end
+
+function product_plan(o)
+    local d = assert(catalog.product(o.uid),"Нет изделия")
+    assert(d.active==1 and d.verified==1,"Характеристики не проверены")
+    local p = {}
+    for k,v in pairs(d) do p[k]=v end
+    for _,g in ipairs(d.geometry) do
+        if g.kind=="parametric" and g.verified==1 then
+            for k,v in pairs(g.parameters) do p[k]=v end
+            p.generator=g.generator or p.generator
+        end
+    end
+    for _,v in ipairs(d.parameters) do if v.verified==1 then p[v.key]=v.value end end
+    local kind = assert(p.generator,"Нет генератора")
+    local cover = kind=="cover" or kind=="fitting_cover"
+    if cover then kind = p.shape or "straight" end
+    if o.form then
+        assert(d.family=="F5" and d.generator=="straight" and has(groups.forming,o.form),"Формирование только для сетки")
+        kind=({trim="straight",bend="adjustable_elbow",turn_h="elbow_h90",turn_v="elbow_v_down",
+            branch="tee_h",cross_wire="cross"})[o.form]
+    end
+    local w,h = positive(p.width1 or p.width,"width"),positive(p.height1 or p.height,"height")
+    local l = p.length or 0
+    if o.cut then
+        assert(o.cut>0 and o.cut<=l and kind=="straight","Длина заготовки")
+        l=o.cut
+    end
+    local wire = d.family=="F5" and not cover and d.generator=="straight"
+    local ladder = d.family=="L5" and not cover
+    local t = positive(wire and p.wireDiameter or p.wallThickness or p.thickness,"thickness")
+    local r = o.form and o.radius or p.radius
+    local pt = o.point
+    local yaw = math.rad(pt.rotationDeg or 0)
+    local x,z = pt.direction or {math.cos(yaw),math.sin(yaw),0},pt.up or {0,0,1}
+    local y = cross(z,x)
+    local function vector(a)
+        return shift(shift(shift({0,0,0},x,a[1]),y,a[2]),z,a[3])
+    end
+    local ports, members = {}, {}
+    local function port(pos,dir,up,width,height)
+        local out = #ports>0
+        ports[#ports+1]={origin=shift(pt.origin,vector(pos),1),direction=vector(dir),up=vector(up),
+            width=width,height=height,family=p.family,profile=p.profile,material=p.material,
+            coating=p.coating,connectionType=out and p.connectionOut or p.connectionType,uid=d.uid}
+    end
+    local X,Y,Z,O={1,0,0},{0,1,0},{0,0,1},{0,0,0}
+    local function beam(a,b,width,height,up,round)
+        assert(#members<2048,"Слишком много элементов")
+        members[#members+1]={a=a,b=b,w=width,h=height,up=up,round=round or false}
+    end
+    -- A station is a transverse section on the centre line, in local millimetres.
+    local function station(pos,dir,up,width,height)
+        local side=cross(up,dir)
+        return {pos=pos,dir=dir,up=up,w=width or w,h=height or h,
+            at=function(u,v) return shift(shift(pos,side,u),up,v) end}
+    end
+    local function span(a,b)
+        local width,height=(a.w+b.w)/2,(a.h+b.h)/2
+        if cover then
+            beam(a.at(0,a.h+t/2),b.at(0,b.h+t/2),width,t,a.up)
+            return
+        end
+        for _,sign in ipairs({-1,1}) do
+            local u,v=sign*(a.w-t)/2,sign*(b.w-t)/2
+            if wire then
+                for level=t/2,h-t/2,positive(p.meshWidth,"meshWidth") do
+                    beam(a.at(u,level),b.at(v,level),t,t,a.up,true)
+                end
+                beam(a.at(u,h-t/2),b.at(v,h-t/2),t,t,a.up,true)
+            else
+                beam(a.at(u,a.h/2),b.at(v,b.h/2),t,height,a.up)
+            end
+        end
+        if wire then
+            for u=p.meshWidth-(w-t)/2,(w-t)/2-0.001,p.meshWidth do
+                beam(a.at(u,t/2),b.at(u,t/2),t,t,a.up,true)
+            end
+        elseif not ladder then
+            beam(a.at(0,t/2),b.at(0,t/2),width,t,a.up)
+        end
+    end
+    local function rung(a)
+        if cover or not (wire or ladder) then return end
+        local u=(a.w-t)/2
+        beam(a.at(-u,t/2),a.at(u,t/2),wire and t or positive(p.rungWidth,"rungWidth"),t,a.up,wire)
+        if wire then
+            for _,v in ipairs({-u,u}) do beam(a.at(v,t/2),a.at(v,h-t/2),t,t,a.dir,true) end
+        end
+    end
+    local function run(start,dir,up,length,w2,h2)
+        positive(length,"length")
+        local pitch = wire and p.meshPitch or ladder and p.rungPitch
+        if (wire or ladder) and not cover then positive(pitch,"pitch") end
+        local n=math.max(w2 and 12 or 1, pitch and math.ceil(length/pitch) or 1)
+        local a=station(start,dir,up)
+        if not w2 then span(a,station(shift(start,dir,length),dir,up)) end
+        for i=1,n do
+            local f=i/n
+            local b=station(shift(start,dir,length*f),dir,up,w+((w2 or w)-w)*f,h+((h2 or h)-h)*f)
+            if w2 then span(a,b) end
+            if pitch then rung(station(shift(start,dir,length*(i-0.5)/n),dir,up,b.w,b.h)) end
+            a=b
+        end
+        port(a.pos,dir,up,a.w,a.h)
+    end
+    port(O,{-1,0,0},Z,w,h)
+    if o.continue then joint(pt,ports[1]) end
+    if kind=="straight" or kind=="extension" then
+        run(O,X,Z,l)
+    elseif kind=="reducer" or kind=="transition" then
+        run(O,X,Z,l,positive(p.width2,"width2"),p.height2 or h)
+    elseif kind=="tee_h" or kind=="cross" or kind=="tee_v" then
+        local reach=positive(p.reach or (r and r+w/2),"reach")
+        run(O,X,Z,reach*2)
+        local center={reach,0,0}
+        if kind=="tee_v" then run(center,Z,{-1,0,0},reach)
+        else run(center,Y,Z,reach) end
+        if kind=="cross" then run(center,{0,-1,0},Z,reach) end
+    elseif string.find(kind,"elbow",1,true) or kind=="cable_bend_limiter" then
+        assert(has(groups.fittings,kind) or kind=="cable_bend_limiter","Тип отвода")
+        local vertical=string.find(kind,"elbow_v",1,true) or kind=="hinge_elbow"
+        local sign=(kind=="elbow_v_outer" or kind=="elbow_v_down") and -1 or 1
+        local degrees=(kind=="adjustable_elbow" or kind=="hinge_elbow") and o.angle or p.angle
+        local angle=math.rad(positive(degrees or (kind=="elbow_h45" and 45 or 90),"angle"))
+        assert(angle<math.pi,"Угол отвода")
+        local radius=positive(r,"radius")+(vertical and (sign>0 and h or 0) or w/2)
+        local a=station(O,X,Z)
+        local n=math.ceil(angle*12/math.pi)
+        for i=1,n do
+            local s,c=math.sin(angle*i/n),math.cos(angle*i/n)
+            local side=vertical and Z or Y
+            local b=station(shift({radius*s,0,0},side,sign*radius*(1-c)),shift({c,0,0},side,sign*s),
+                vertical and {-sign*s,0,c} or Z)
+            span(a,b)
+            if i%2==1 then rung(b) end
+            a=b
+        end
+        port(a.pos,a.dir,a.up,w,h)
+    elseif kind=="divider" or kind=="connector" then
+        beam({0,0,h/2},{positive(l,"length"),0,h/2},t,h,Z)
+    elseif kind=="end_cap" then
+        beam({0,-w/2,h/2},{0,w/2,h/2},t,h,Z)
+    elseif kind=="support" or kind=="bracket" or kind=="hanger" then
+        beam({0,-w/2,-t/2},{0,w/2,-t/2},positive(l,"length"),t,Z)
+        beam({0,-w/2,0},{0,-w/2,-h},l,t,Y)
+    elseif kind=="plate" or has(groups.mounting,kind) then
+        beam(O,{positive(l,"length"),0,0},w,h,Z,kind=="screw" or kind=="washer" or kind=="fastener")
+    else error("Нет генератора "..kind) end
+    local item={genType=d.generator or p.generator,origin=pt.origin,direction=x,up=z,layer=o.layer,
+        dims={w=w,h=h,wall=t,l=l,r=r or 0},members=members,ports=ports,
+        xdata={DEVICE_Code=d.article,DEVICE_Name=d.name or d.article,DEVICE_Manufacturer=d.manufacturer,
+            TRAY_UID=d.uid,TRAY_SERIES=d.series,TRAY_Category=d.category,TRAY_Form=o.form}}
+    return {items={item},counts={[d.name or d.article]=1}}
+end

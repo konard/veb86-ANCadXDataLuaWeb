@@ -24,6 +24,33 @@ internal sealed class TrayPart
     public readonly Axis Origin, X, Y, Z;
     public readonly double W, H, R, Wall, L, Angle, Offset;
     public readonly JObject Data;
+    public readonly List<Member> Members = new();
+
+    public sealed class Member
+    {
+        public readonly Axis Start, End, X, Y, Z;
+        public readonly double Width, Height, Length;
+        public readonly bool Round;
+
+        public Member(JToken member)
+        {
+            Start = Vector(member["a"]);
+            End = Vector(member["b"]);
+            Width = Number(member["w"]);
+            Height = Number(member["h"]);
+            Round = (bool)member["round"];
+            var delta = End + Start*(-1);
+            Length = Math.Sqrt(delta.Dot(delta));
+            if (Length < 1e-6 || Width <= 0 || Height <= 0) throw new ArgumentException("Размер детали");
+            X = delta*(1/Length);
+            var side = Vector(member["up"]).Cross(X);
+            double scale = Math.Sqrt(side.Dot(side));
+            if (scale < 1e-6) throw new ArgumentException("Ось детали");
+            Y = side*(1/scale);
+            Z = X.Cross(Y);
+        }
+    }
+
     public readonly List<JObject> Ports = new();
     public bool Vertical => Kind == "elbow_v_up" || Kind == "elbow_v_down";
     // Cyclic permutation for the bracket; the vertical profile lies in XZ.
@@ -51,10 +78,23 @@ internal sealed class TrayPart
         Wall = Number(d["wall"]); L = Number(d["l"]);
         Offset = Number(d["offset"] ?? 50);
         Angle = Number(item["angleDeg"] ?? 90) * Math.PI / 180;
+        if (item["members"] is JArray members)
+        {
+            if (members.Count is < 1 or > 2048 || item["ports"] is not JArray ports || ports.Count is < 1 or > 4)
+                throw new ArgumentException("Состав изделия");
+            Members.AddRange(members.Select(m => new Member(m)));
+            foreach (JObject port in ports)
+            {
+                Vector(port["origin"]);
+                Vector(port["direction"]);
+                Vector(port["up"]);
+                if (port != ports.First) Ports.Add(port);
+            }
+        }
         if (string.IsNullOrWhiteSpace(Layer) || Layer.IndexOfAny("<>/\\\":;?*|,=".ToCharArray()) >= 0 ||
-            Wall <= 0 || W <= 2*Wall || H <= Wall || R < 0 || L < 0 || Offset < 0 ||
-            (Kind == "tee_h" || Kind == "cross") && R <= 0 ||
-            (Vertical || Kind == "elbow_h") && (R <= 0 || Math.Abs(Angle) >= Math.PI || Angle == 0))
+            Wall <= 0 || W <= 0 || H <= 0 || R < 0 || L < 0 || Offset < 0 ||
+            Members.Count == 0 && (W <= 2*Wall || H <= Wall || (Kind == "tee_h" || Kind == "cross") && R <= 0 ||
+            (Vertical || Kind == "elbow_h") && (R <= 0 || Math.Abs(Angle) >= Math.PI || Angle == 0)))
             throw new ArgumentException("Проверьте слой и размеры КНС.");
         Origin = Vector(item["origin"]);
         double yaw = Number(item["rotationDeg"] ?? 0) * Math.PI / 180;
@@ -77,7 +117,7 @@ internal sealed class TrayPart
         }));
         double reach = R+W/2;
         double a = Math.Abs(Angle), c = Math.Cos(a), s = Math.Sin(a);
-        switch (Kind)
+        if (Members.Count == 0) switch (Kind)
         {
             case "straight": case "cover":
                 if (L <= 0) throw new ArgumentException("Нулевая длина.");
