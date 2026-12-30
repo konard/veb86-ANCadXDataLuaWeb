@@ -12,6 +12,7 @@ public sealed class Products
     private readonly string directory;
     private readonly Dictionary<string, string> paths = new();
     private readonly Dictionary<string, (DateTime Stamp, JObject Card)> cards = new();
+    private readonly Dictionary<string, DateTime> validated = new();
     private DateTime registryStamp;
     private JArray registry = new();
 
@@ -58,13 +59,22 @@ public sealed class Products
             ? path : throw new ArgumentException("Каталог не подключён");
     }
 
-    private static CatalogDb Open(string path)
+    private CatalogDb Open(string path)
     {
         var db = new CatalogDb(path, pool:true);
         try
         {
-            if (Convert.ToInt32(db.Rows("PRAGMA user_version")[0]["user_version"]) != 1)
-                throw new InvalidDataException("Неизвестная версия структуры каталога");
+            var stamp = File.GetLastWriteTimeUtc(path);
+            if (!validated.TryGetValue(path, out var previous) || previous != stamp)
+            {
+                var tables = db.Rows("SELECT name FROM sqlite_master WHERE type='table'").Select(t => (string)t["name"]);
+                var required = new[] { "Device", "DeviceGeometry", "DeviceParameters", "DeviceBOM",
+                    "DeviceCompatibility", "JointConsumption" };
+                if (Convert.ToInt32(db.Rows("PRAGMA user_version")[0]["user_version"]) != 1 ||
+                    required.Except(tables).Any())
+                    throw new InvalidDataException("Неизвестная версия структуры каталога");
+                validated[path] = stamp;
+            }
             return db;
         }
         catch { db.Dispose(); throw; }

@@ -1,5 +1,8 @@
 using System;
+using System.IO;
 using System.Linq;
+using Microsoft.Data.Sqlite;
+using ANcadXDataLuaWeb.Catalog;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 
@@ -13,6 +16,35 @@ static class ProductChecks
             Console.WriteLine("OK " + label);
         }
         Task<JToken> Call(string name, object args) => rpc("catalog."+name,args,null);
+        // Exercise calculation without shipping synthetic rules to users.
+        var fixture=Directory.CreateTempSubdirectory("products-");
+        try
+        {
+            var root=Directory.CreateDirectory(Path.Combine(fixture.FullName,"data"));
+            Directory.CreateDirectory(Path.Combine(root.FullName,"manufacturers"));
+            foreach (var file in new[] {"system.sqlite","manufacturers/dkc.sqlite"})
+                File.Copy(Path.Combine("data",file),Path.Combine(root.FullName,file));
+            var path=Path.Combine(root.FullName,"manufacturers/dkc.sqlite");
+            using (var db=new SqliteConnection(new SqliteConnectionStringBuilder {DataSource=path,Pooling=false}.ToString()))
+            {
+                db.Open();
+                using var cmd=db.CreateCommand();
+                cmd.CommandText="""
+                    INSERT INTO DeviceCompatibility(device,target,type,condition,source,verified)
+                    SELECT a.id,'DKC:'||b.article,'OTHER','["width","height","profile"]','fixture',0
+                    FROM Device a, Device b WHERE a.article='35262' AND b.article IN ('35022','35264')
+                    """;
+                cmd.ExecuteNonQuery();
+            }
+            var products=new Products(fixture.FullName);
+            Check(products.Check("DKC:35262","DKC:35022","OTHER")=="calculated","calculated profile");
+            Check(products.Check("DKC:35262","DKC:35264","OTHER")=="incompatible","incompatible profile");
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            fixture.Delete(true);
+        }
         var list = await Call("catalogs",new {});
         Check(list["catalogs"].Count() >= 2 && !list.ToString().Contains(".sqlite"), "registry without paths");
         Check((await Call("filters",new {manufacturer="DKC"}))["family"].Count()==3,"families from database");

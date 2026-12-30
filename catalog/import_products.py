@@ -64,18 +64,27 @@ def register(root, data):
     if not re.fullmatch('[A-Z0-9_-]+', code):
         raise ValueError(code)
     kind = data.get('kind', 'manufacturer')
+    if kind not in ('equipment', 'manufacturer') or not data['name'] or not data['version']:
+        raise ValueError('Invalid catalog metadata')
     relative = 'equipment/equipment.sqlite' if kind == 'equipment' else f'manufacturers/{code.lower()}.sqlite'
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db, db:
         db.execute('PRAGMA foreign_keys=ON')
-        if db.execute('PRAGMA user_version').fetchone()[0] not in (0, 1):
+        version = db.execute('PRAGMA user_version').fetchone()[0]
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if tables and (version != 1 or not {'Device','DeviceParameters','DeviceCompatibility',
+                                            'DeviceGeometry','DeviceBOM'} <= tables):
+            raise ValueError('Invalid product database')
+        if version not in (0, 1):
             raise ValueError('Unsupported catalog version')
         schema(db, 'products')
         if kind == 'equipment':
             schema(db, 'equipment')
         for item in data.get('devices', []):
             load_device(db, code, item, kind)
+        if db.execute('PRAGMA foreign_key_check').fetchone():
+            raise ValueError('Invalid device reference')
         db.execute('ANALYZE')
     with closing(sqlite3.connect(root / 'system.sqlite')) as registry, registry:
         schema(registry, 'system')

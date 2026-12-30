@@ -32,6 +32,14 @@ with tempfile.TemporaryDirectory() as temp:
         (SELECT manufacturer||':'||article FROM Device)""")
     assert not rows(dkc, """SELECT component FROM DeviceBOM WHERE component NOT IN
         (SELECT manufacturer||':'||article FROM Device)""")
+    with closing(sqlite3.connect(root/'manufacturers/legacy.sqlite')) as db:
+        db.execute('CREATE TABLE Devices(id INTEGER)')
+    try:
+        register(root, dict(code='LEGACY', name='Legacy', version='1'))
+    except ValueError as error:
+        assert 'Invalid product database' in str(error)
+    else:
+        raise AssertionError('Overwrote incompatible database')
     stamp = dkc.stat().st_mtime_ns
     item = dict(article='36014', name='Fixture', verified=True, source='test', width=120,
                 parameters=[dict(key='profile', value='test', type='text', unit='', verified=True)],
