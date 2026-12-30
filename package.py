@@ -19,6 +19,7 @@ parser.add_argument("--widgets", action="store_true", help="only stage browser a
 parser.add_argument("--external-http", action="store_true", help="only build the plain bundle without AcadHttpServer")
 args = parser.parse_args()
 
+subprocess.run([sys.executable, "catalog/import_products.py", "data", "catalog/dkc.json", "catalog/equipment.json"], check=True)
 widget = Path("web/widgets/ancad-web")
 if not args.reuse_widgets:
     vendor = Path("widgets/ancad-web/vendor")
@@ -75,6 +76,10 @@ manifest.write(bundle / "PackageContents.xml", encoding="utf-8", xml_declaration
 web = contents / "widgets/ancad-web"
 shutil.copytree(widget, web)
 shutil.copy("BDNEW_ZCAD_v2.sqlite", contents)
+for relative in ("system.sqlite", "manufacturers/dkc.sqlite", "equipment/equipment.sqlite"):
+    target = contents / "data" / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(Path("data") / relative, target)
 shutil.copytree("catalog/graphics", contents / "catalog/graphics")
 for path in Path("profiles").iterdir():
     if not path.is_dir():

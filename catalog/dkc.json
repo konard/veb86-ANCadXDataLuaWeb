@@ -1,0 +1,260 @@
+{
+  "code": "DKC",
+  "name": "ДКС",
+  "website": "https://www.dkc.ru/",
+  "version": "1",
+  "devices": [
+    {
+      "article": "SCN510KHDZ",
+      "family": "S5",
+      "series": "S5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "36014",
+      "family": "S5",
+      "series": "S5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "36017",
+      "family": "S5",
+      "series": "S5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "360410",
+      "family": "S5",
+      "series": "S5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "360605",
+      "family": "S5",
+      "series": "S5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "SFS3520K",
+      "family": "S5",
+      "series": "S5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "AR810",
+      "family": "S5",
+      "series": "S5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "AR1005",
+      "family": "S5",
+      "series": "S5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "SKVN200",
+      "family": "S5",
+      "series": "S5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "SKVN050",
+      "family": "S5",
+      "series": "S5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "SKIH560K",
+      "family": "S5",
+      "series": "S5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "SKIN510K",
+      "family": "S5",
+      "series": "S5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "LX8304K",
+      "family": "L5",
+      "series": "L5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "LX8305KHDZ",
+      "family": "L5",
+      "series": "L5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "LX8605K",
+      "family": "L5",
+      "series": "L5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "LX1306K",
+      "family": "L5",
+      "series": "L5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "LSG00500K",
+      "family": "L5",
+      "series": "L5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "LSG01000KZL",
+      "family": "L5",
+      "series": "L5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "LSC90860K",
+      "family": "L5",
+      "series": "L5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "LSC91030K",
+      "family": "L5",
+      "series": "L5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "LSD90530KZL",
+      "family": "L5",
+      "series": "L5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "LSD40530KZL",
+      "family": "L5",
+      "series": "L5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "LSD40890KHDZ",
+      "family": "L5",
+      "series": "L5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "LL8040ZL",
+      "family": "L5",
+      "series": "L5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37310",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37004",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37315",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37314",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37313",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37312",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37230",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37045",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37030",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37020",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37015",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37010",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37009",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37008",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37006",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "FC37005",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "CM170600",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    },
+    {
+      "article": "CM050620",
+      "family": "F5",
+      "series": "F5",
+      "source": "https://github.com/veb86/ANCadXDataLuaWeb/issues/11"
+    }
+  ]
+}
