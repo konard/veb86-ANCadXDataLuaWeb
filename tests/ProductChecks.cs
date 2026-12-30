@@ -36,7 +36,40 @@ static class ProductChecks
                     """;
                 cmd.ExecuteNonQuery();
             }
+            // Register a second manufacturer only in the temporary registry.
+            var sample=Path.Combine(root.FullName,"manufacturers/test.sqlite");
+            using (var db=new SqliteConnection(new SqliteConnectionStringBuilder {DataSource=sample,Pooling=false}.ToString()))
+            {
+                db.Open();
+                using var cmd=db.CreateCommand();
+                cmd.CommandText=File.ReadAllText("catalog/schemas/products.sql");
+                cmd.ExecuteNonQuery();
+                cmd.CommandText="""
+                    ATTACH DATABASE $registry AS registry;
+                    INSERT INTO registry.Manufacturer(code,name,kind,catalogDatabase,version)
+                    VALUES('TEST','Fixture','manufacturer','manufacturers/test.sqlite','1');
+                    WITH kinds(kind,family) AS (VALUES ('marker','F5'), ('cable_bend_limiter','F5'),
+                      ('support','L5'), ('hanger','L5'), ('elbow_v_inner','L5'), ('elbow_v_outer','L5'))
+                    INSERT INTO Device(manufacturer,article,generator,family,width,height,length,radius,thickness,source,verified,updated)
+                    SELECT 'TEST',kind,kind,family,100,50,200,150,1,'fixture',1,'test' FROM kinds;
+                    INSERT INTO DeviceParameters(device,key,unit,type,value,verified,source)
+                    SELECT id,'rungWidth','mm','number',20,1,'fixture' FROM Device WHERE family='L5';
+                    """;
+                cmd.Parameters.AddWithValue("$registry",Path.Combine(root.FullName,"system.sqlite"));
+                cmd.ExecuteNonQuery();
+            }
             var products=new Products(fixture.FullName);
+            var lua=new ANcadXDataLuaWeb.LuaPipelineHost(null,products);
+            foreach (string kind in new[] {"marker","cable_bend_limiter","support","hanger","elbow_v_inner","elbow_v_outer"})
+            {
+                var plan=lua.Plan(Path.GetFullPath("profiles/trays"),new JArray(),JObject.FromObject(new {
+                    uid="TEST:"+kind,layer="KNS",point=new {origin=new[]{0,0,0}} }));
+                var part=ANcadXDataLuaWeb.TrayPart.Parse(plan["items"]).Single();
+                Check(part.Members.Count>0 && (string)part.Data["DEVICE_Manufacturer"]=="TEST","second manufacturer "+kind);
+                if (kind.StartsWith("elbow_v_"))
+                    Check(Math.Sign((double)plan["items"][0]["ports"][1]["direction"][2])==
+                        (kind=="elbow_v_inner"?1:-1),"ladder outlet "+kind);
+            }
             Check(products.Check("DKC:35262","DKC:35022","OTHER")=="calculated","calculated profile");
             Check(products.Check("DKC:35262","DKC:35264","OTHER")=="incompatible","incompatible profile");
         }
