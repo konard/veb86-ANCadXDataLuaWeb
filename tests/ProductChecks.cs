@@ -27,7 +27,7 @@ static class ProductChecks
         var origin = JObject.Parse("{origin:[0,0,0],rotationDeg:0}");
         Task<JToken> Plan(string article, JToken start=null, string form=null, string error=null, string connection=null) =>
             rpc("trays.plan",new {uid="DKC:"+article,layer="KNS",point=start??origin,@continue=start!=null,
-                connection,angle=45,radius=150,cut=form=="trim"?(int?)500:null,form},error);
+                connection,inlet=400,mountHeight=50,angle=45,radius=150,cut=form=="trim"?(int?)500:null,form},error);
         await Plan("LX8304K",error:"не проверены");
         foreach (var (article,count) in new[] { ("35262",2), ("36002",2), ("36122",3), ("36182",4),
             ("36308",2), ("37519",3), ("36014",2), ("LL5020",2), ("LT5302",3), ("LX5302",4), ("LE5002",2) })
@@ -36,6 +36,13 @@ static class ProductChecks
             Check(item["ports"].Count()==count && item["members"].Count()>=3,"geometry "+article);
             if (article=="36308") Check((int)item["ports"][1]["width"]==50,"reducer outlet");
             if (article=="LL5020") Check(item["members"].Count()==14,"two spars and twelve rungs");
+        }
+        foreach (string code in new[] {"37378","36562","37532","37252","LK0230","LK0203","38002","LR5100"})
+        {
+            var item=(await Plan(code))["items"][0];
+            Check(item["members"].Any(),"accessory "+code);
+            if (code=="LR5100") Check((int)item["ports"][1]["width"]==300,"L5 reduction");
+            if (code=="37532") Check((int)item["ports"][2]["direction"][2]==1,"upward branch");
         }
         foreach (string form in new[] {"trim","bend","turn_h","turn_v","branch","cross_wire"})
         {

@@ -39,3 +39,18 @@ for family,pages in (('S5',[*range(8,14),33,34,35,36,37,38,41,42,43,44,45,46,48,
                 continue
             seen.add(code)
             out.writerow([family,page,height,width,thickness,second,length,code,code+'HDZ'])
+
+# Pair fittings with the adjacent cover columns in the L5 selection tables.
+with open('catalog/ladder.csv','w',newline='',encoding='utf8') as file:
+    out=csv.writer(file,lineterminator='\n')
+    out.writerow(['page','stock','fittings','covers'])
+    for page in (26,28,30):
+        def codes(n,prefix):
+            text=Path(sys.argv[1],f'L5-{n}.txt').read_text(encoding='utf8')
+            return re.findall(r'\b'+prefix+r'\d{4}(?:HDZ)?',text)
+        stock=codes(page,'LL')
+        fits=codes(page,'L[CTXE]')
+        lids=codes(page+1,'LK')
+        assert len(stock)==10 and len(fits)==70 and len(lids)==60
+        for i,key in enumerate(stock):
+            out.writerow([page,key,' '.join(fits[7*i:7*i+7]),' '.join(lids[6*i:6*i+6])])

@@ -9,7 +9,7 @@ function link(url, label) {
 }
 
 const labels = {
-  straight:"Прямой лоток",cover:"Крышка",divider:"Перегородка",connector:"Соединитель",plate:"Пластина",
+  reduction:"Сужение",shape:"Форма",straight:"Прямой лоток",cover:"Крышка",divider:"Перегородка",connector:"Соединитель",plate:"Пластина",
   extension:"Расширитель",end_cap:"Заглушка",elbow_h45:"Горизонтальный 45°",elbow_h90:"Горизонтальный 90°",
   elbow_v_inner:"Внутренний",elbow_v_outer:"Внешний",elbow_v_up:"Подъём",elbow_v_down:"Спуск",
   adjustable_elbow:"Изменяемый угол",hinge_elbow:"Шарнирный угол",tee_h:"Т-ответвитель",
@@ -89,7 +89,8 @@ export function products(action, operation, build, endpoint) {
     for (const rating of d.ratings || [])
       for (const key of ["current","voltage","poles","breakingCapacity","tripCurve","mounting"])
         if (rating[key]!=null) list.append($("<dt>").text(key),$("<dd>").text(rating[key]).toggleClass("unverified",!rating.verified));
-    for (const g of d.geometry) details.append(link(g.filePath,"Модель "+g.format+" ↗"));
+    if (d.generator) details.append('<p class="unverified">Расчётная схема · геометрия не проверена производителем</p>');
+    for (const g of d.geometry) details.append(link(g.filePath,"Модель "+g.format+(g.verified?"":" · не проверено")+" ↗"));
     for (const [title,lines] of [["Аксессуары",accessories],["Комплектность",d.bom]]) {
       details.append($("<h4>").text(title));
       if (!lines.length) details.append("Нет подтверждённых сведений");
@@ -115,7 +116,8 @@ export function products(action, operation, build, endpoint) {
     }
     $("#product-form").val("");
     $("#product-angle").closest("label").prop("hidden",!["adjustable_elbow","hinge_elbow"].includes(d.generator) && d.family!=="F5");
-    $("#mount-height").closest("label").prop("hidden",d.generator!=="fitting_cover");
+    $("#product-inlet").closest("label").prop("hidden",!d.parameters.some(p=>p.key==="reduction"));
+    $("#mount-height").closest("label").prop("hidden",d.generator!=="fitting_cover" || !!d.height);
     $("#product-results").val(d.uid);
     $("#product-next").prop("disabled",!endpoint()?.point?.uid);
   }
@@ -152,7 +154,7 @@ export function products(action, operation, build, endpoint) {
     const batch=await request("trays.plan",{...start,uid:card.uid,layer:$("#tray-layer").val(),
       continue:mode==="next",connection:$("#product-connection").val()||undefined,angle:Number($("#product-angle").val()),form:form || undefined,
       radius:Number($("#product-radius").val()),cut:form==="trim"?Number($("#product-cut").val()):undefined,
-      mountHeight:Number($("#mount-height").val())});
+      inlet:Number($("#product-inlet").val()),mountHeight:Number($("#mount-height").val())});
     preview(batch.items[0]);
     if (mode==="preview") return "Портов · "+batch.items[0].ports.length;
     return build(batch,mode==="next");

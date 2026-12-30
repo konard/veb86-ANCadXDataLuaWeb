@@ -57,6 +57,10 @@ function product_plan(o)
         kind=({trim="straight",bend="adjustable_elbow",turn_h="elbow_h90",turn_v="elbow_v_down",
             branch="tee_h",cross_wire="cross"})[o.form]
     end
+    if p.reduction then
+        p.width=o.continue and o.point.width or o.inlet
+        assert(p.width and p.width-p.reduction>=200 and p.width<=600 and p.width%100==0,"Ширина входа редукции L5")
+    end
     local w,h = positive(p.width1 or p.width or ((kind=="divider" or kind=="connector") and p.thickness),"width"),
         positive(p.height1 or p.height or (cover and o.mountHeight),"height")
     local l = p.length or 0
@@ -100,7 +104,7 @@ function product_plan(o)
         return {pos=pos,dir=dir,up=up,w=width or w,h=height or h,
             at=function(u,v) return shift(shift(pos,side,u),up,v) end}
     end
-    local function span(a,b)
+    local function span(a,b,opening)
         local width,height=(a.w+b.w)/2,(a.h+b.h)/2
         if cover then
             beam(a.at(0,t/2),b.at(0,t/2),width,t,a.up)
@@ -108,7 +112,9 @@ function product_plan(o)
         end
         for _,sign in ipairs({-1,1}) do
             local u,v=sign*(a.w-t)/2,sign*(b.w-t)/2
-            if wire then
+            if opening=="cross" or (sign==1 and opening=="tee_h") then
+                -- Leave a clear passage to each horizontal branch.
+            elseif wire then
                 for level=t/2,h-t/2-0.001,positive(p.meshWidth,"meshWidth") do
                     beam(a.at(u,level),b.at(v,level),t,t,a.up,true)
                 end
@@ -121,7 +127,7 @@ function product_plan(o)
             for u=p.meshWidth-(w-t)/2,(w-t)/2-0.001,p.meshWidth do
                 beam(a.at(u,t/2),b.at(u,t/2),t,t,a.up,true)
             end
-        elseif not ladder then
+        elseif not ladder and opening~="tee_v" then
             beam(a.at(0,t/2),b.at(0,t/2),width,t,a.up)
         end
     end
@@ -138,6 +144,7 @@ function product_plan(o)
         local pitch = wire and p.meshPitch or ladder and p.rungPitch
         if (wire or ladder) and not cover then positive(pitch,"pitch") end
         local n=math.max(w2 and 12 or 1, pitch and math.ceil(length/pitch) or 1)
+        assert(n<=2048,"Слишком много поперечин")
         local a=station(start,dir,up)
         if not w2 then span(a,station(shift(start,dir,length),dir,up)) end
         for i=1,n do
@@ -153,25 +160,55 @@ function product_plan(o)
     if o.continue then joint(pt,ports[1]) end
     if kind=="straight" or kind=="extension" then
         run(O,X,Z,l)
+    elseif p.reduction then
+        -- One folded side and an opposing GTO L connector (L5 pp. 13, 37).
+        local leg=(l-p.reduction)/2
+        local side=(w-t)/2
+        local out=side-p.reduction
+        beam({0,side,h/2},{leg,side,h/2},t,h,Z)
+        beam({leg,side,h/2},{leg,out,h/2},t,h,Z)
+        beam({leg,out,h/2},{leg*2,out,h/2},t,h,Z)
+        port({leg*2,-p.reduction/2,0},X,Z,w-p.reduction,h)
     elseif kind=="reducer" or kind=="transition" then
         run(O,X,Z,l,positive(p.width2,"width2"),p.height2 or h)
     elseif kind=="tee_h" or kind=="cross" or kind=="tee_v" then
         local branchWidth=p.width2 or w
         local vertical=kind=="tee_v"
-        local reach=positive(p.reach or (r and r+tail+w/2),"reach")
-        if vertical and p.deviceType=="TD" then reach=130+h/2
-        elseif vertical and p.deviceType and string.sub(p.deviceType,1,3)=="TDS" then reach=130+branchWidth/2 end
-        run(O,X,Z,reach*2)
+        local upBranch=p.deviceType=="TS" or p.deviceType=="TSS"
+        local side=p.deviceType~="TD" and p.deviceType~="TS"
+        local gap=vertical and not side and h or branchWidth
+        local reach=p.reach or (r and r+tail+w/2)
+        if vertical then reach=130+gap/2 end
+        if p.deviceType=="DDS" or p.deviceType=="DDT" then reach=branchWidth/2+32.5 end
+        positive(reach,"reach")
         local center={reach,0,0}
+        local a,b=station(shift(center,X,-gap/2),X,Z),station(shift(center,X,gap/2),X,Z)
+        span(station(O,X,Z),a)
+        span(a,b,kind)
+        span(b,station({reach*2,0,0},X,Z))
+        if wire or ladder then
+            local pitch=positive(wire and p.meshPitch or p.rungPitch,"pitch")
+            for i=pitch/2,reach-gap/2,pitch do
+                rung(station({i,0,0},X,Z))
+                rung(station({2*reach-i,0,0},X,Z))
+            end
+        end
+        port({reach*2,0,0},X,Z,w,h)
         if vertical then
-            local side=p.deviceType~="TD"
-            local up=side and Y or {-1,0,0}
-            local down={0,0,-1}
-            local length=side and 160 or 129
-            span(station(center,down,up,branchWidth),station(shift(center,down,length),down,up,branchWidth))
-            port(shift(center,down,length),down,up,branchWidth,h)
-        else run(center,Y,Z,reach) end
-        if kind=="cross" then run(center,{0,-1,0},Z,reach) end
+            local dir=upBranch and Z or {0,0,-1}
+            local up=side and Y or (upBranch and X or {-1,0,0})
+            local length=({TS=168,TSS=198,DDS=133})[p.deviceType] or (side and 160 or 129)
+            local finish=shift(center,dir,length)
+            span(station(center,dir,up,branchWidth),station(finish,dir,up,branchWidth))
+            port(finish,dir,up,branchWidth,h)
+        elseif p.deviceType=="DDT" then
+            local finish=shift(center,Y,w/2+97)
+            span(station(center,Y,Z,branchWidth),station(finish,Y,Z,branchWidth))
+            port(finish,Y,Z,branchWidth,h)
+        else
+            run(shift(center,Y,w/2),Y,Z,reach-w/2)
+            if kind=="cross" then run(shift(center,Y,-w/2),{0,-1,0},Z,reach-w/2) end
+        end
     elseif kind=="hinge_elbow" then
         local angle=math.rad(o.angle or 0)
         assert(math.abs(angle)<math.pi,"Угол шарнира")

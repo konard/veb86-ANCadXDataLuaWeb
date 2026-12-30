@@ -152,10 +152,46 @@ def catalog():
     add('S5',40,'35262600','Telescopic expander','extension',width=100,height=50,length=600)
     add('S5',53,'37378','DDS','fitting_cover',width=100,thickness=0.8,parameters=[param('width2',50),param('shape','tee_v')])
     add('S5',53,'36562','DDT','fitting_cover',width=100,thickness=0.8,parameters=[param('width2',100),param('shape','tee_h')])
-    add('S5',54,'37532','TSS','fitting_cover',width=100,height=50,thickness=1,parameters=[param('shape','tee_h')])
-    add('S5',55,'37252','TS','fitting_cover',width=100,height=50,thickness=1,parameters=[param('shape','tee_h')])
+    add('S5',54,'37532','TSS','fitting_cover',width=100,height=50,thickness=1,parameters=[param('shape','tee_v')])
+    add('S5',55,'37252','TS','fitting_cover',width=100,height=50,thickness=1,parameters=[param('shape','tee_v')])
     add('S5',68,'37240','Заглушка цільна ТС','end_cap',width=50,height=50,thickness=1)
-    add('L5',11,'LG5000','Reinforced GTO L connector','connector',height=50,length=124,thickness=1.5)
+    add('L5',37,'CM110600','Hex nut M6','fastener')
+    add('L5',37,'CM220600','Lock washer M6','washer')
+    for h,connector,codes in [(50,'LG5000',['LR5100','LR5200','LR5300','LR5400']),
+                              (80,'LG8000',['LR8100','LR8200','LR8300','LR8400']),
+                              (100,'LG1000',['LR1100','LR1200','LR1300','LR1400'])]:
+        add('L5',11,connector,'Reinforced GTO L connector','connector',height=h,length=124,thickness=1.5)
+        n=4 if h==50 else 8
+        for delta,code in zip(range(100,401,100),codes):
+            add('L5',13,code,'Reduction elements','reducer',height=h,thickness=1.2,length=126+delta,
+                coating='Сендзимир',material='Сталь',parameters=[param('reduction',delta),param('profile','ladder'),
+                param('connectionType','GTO LI')],description='Односторонняя редукция. Длина по развёртке.',
+                bom=[dict(component='DKC:'+part,quantity=count,included=False,verified=True,source=source('L5',37))
+                     for part,count in [(connector,1),('CM010610',n),('CM110600',n),('CM220600',n)]])
+    with (here/'ladder.csv').open(encoding='utf8') as rows:
+        for row in csv.DictReader(rows):
+            tray=devices[row['stock']]
+            page=int(row['page'])
+            for i,code in enumerate(row['fittings'].split()):
+                fitting=devices[code]
+                assert all(tray[k]==fitting[k] for k in ('height','width','coating'))
+                tray['compatibility'].append(link(code,'TRAY_CONNECTOR','L5',page,'width','height','profile','coating'))
+                if i==6:
+                    continue
+                lid=row['covers'].split()[i]
+                params=[param('shape',fitting['generator'])]
+                params.extend(p for p in fitting['parameters'] if p['key']=='tail')
+                add('L5',18+i,lid,'Cover '+fitting['deviceType'],'fitting_cover',width=tray['width'],
+                    thickness=1,coating=tray['coating'],radius=fitting['radius'],parameters=params)
+                fitting['compatibility'].append(link(lid,'FITTING_COVER','L5',page+1,'width','coating'))
+            if tray['coating']=='Сендзимир':
+                for other in devices.values():
+                    if other.get('generator')=='reducer' and other['family']=='L5' and other['height']==tray['height']:
+                        delta=other['parameters'][0]['value']
+                        if tray['width']-delta>=200:
+                            tray['compatibility'].append(link(other['article'],'TRAY_CONNECTOR','L5',37,'height','profile','coating'))
+                if tray['height']>50:
+                    tray['compatibility'].append(link('36480' if tray['height']==80 else '36500','TRAY_DIVIDER','L5',25))
     add('F5',12,'FC34182','Console BM for Wire Tray','bracket',width=230,height=60,length=44,thickness=1.5)
     add('S5',68,'38500','Cover holder','holder',thickness=1.2)
     add('L5',11,'LG5200','External connector GTO LI','connector',height=50,length=350,thickness=2.5)
