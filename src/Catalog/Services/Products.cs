@@ -69,7 +69,7 @@ public sealed class Products
             {
                 var tables = db.Rows("SELECT name FROM sqlite_master WHERE type='table'").Select(t => (string)t["name"]);
                 var required = new[] { "Device", "DeviceGeometry", "DeviceParameters", "DeviceBOM",
-                    "DeviceCompatibility", "JointConsumption" };
+                    "DeviceCompatibility", "JointConsumption", "FormConsumption" };
                 if (Convert.ToInt32(db.Rows("PRAGMA user_version")[0]["user_version"]) != 1 ||
                     required.Except(tables).Any())
                     throw new InvalidDataException("Неизвестная версия структуры каталога");
@@ -145,6 +145,7 @@ public sealed class Products
             g["parameters"] = JObject.Parse((string)g["parameters"] ?? "{}");
         }
         card["bom"] = Read("DeviceBOM");
+        card["forming"] = Read("FormConsumption");
         card["joints"] = Read("JointConsumption");
         card["links"] = Read("DeviceCompatibility");
         if (registry.Any(r => (string)r["code"] == key[0] && (string)r["kind"] == "equipment"))

@@ -115,11 +115,21 @@ export function products(action, operation, build, endpoint) {
       for (const r of d.joints)
         $("<div>").text(r.connection+" · "+r.quantity+" × "+r.component+" ").append(link(r.source,"↗")).appendTo(details);
     }
+    if (d.forming.length) details.append("<h4>Расход при формировании</h4>");
+    for (const r of d.forming) {
+      const label=$("#product-form option").filter((_,option)=>option.value===r.form).text();
+      $("<div>").text((label||r.form)+" · "+r.quantity+" × "+r.component+(r.verified?" ":" · Не проверено "))
+        .toggleClass("unverified",!r.verified).append(link(r.source,"↗")).appendTo(details);
+    }
     $("#product-form").val("");
     $("#product-angle").closest("label").prop("hidden",!["adjustable_elbow","hinge_elbow"].includes(d.generator) && !wire);
     $("#product-inlet").closest("label").prop("hidden",!d.parameters.some(p=>p.key==="reduction"));
     $("#mount-height").closest("label").prop("hidden",d.generator!=="fitting_cover" || !!d.height);
     $("#product-results").val(d.uid);
+    const adapter=d.parameters.some(p=>p.key==="inletProfiles");
+    if (adapter) details.append("<p>Для переходника сначала постройте подходящий входной лоток.</p>");
+    $("#product-pick").prop("disabled",adapter);
+    $("#product-preview").prop("disabled",adapter && !endpoint()?.point?.uid);
     $("#product-next").prop("disabled",!endpoint()?.point?.uid);
   }
 
@@ -169,11 +179,12 @@ export function products(action, operation, build, endpoint) {
     else throw Error("Нет подключённых каталогов");
   }
   async function place(mode) {
-    const start=mode==="preview" ? {point:{origin:[0,0,0]}} :
-      mode==="next" ? endpoint() : await operation("pick_point",{});
+    const continuation=mode==="next" || card.parameters.some(p=>p.key==="inletProfiles");
+    const start=continuation ? endpoint() : mode==="preview" ? {point:{origin:[0,0,0]}} :
+      await operation("pick_point",{});
     const form=$("#product-form").val();
     const batch=await request("trays.plan",{...start,uid:card.uid,layer:$("#tray-layer").val(),
-      continue:mode==="next",connection:$("#product-connection").val()||undefined,angle:Number($("#product-angle").val()),form:form || undefined,
+      continue:continuation,connection:$("#product-connection").val()||undefined,angle:Number($("#product-angle").val()),form:form || undefined,
       radius:Number($("#product-radius").val()),cut:form==="trim"?Number($("#product-cut").val()):undefined,
       wallThickness:Number($("#product-wall").val()),inlet:Number($("#product-inlet").val()),mountHeight:Number($("#mount-height").val())});
     preview(batch.items[0]);

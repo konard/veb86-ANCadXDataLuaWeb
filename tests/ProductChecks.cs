@@ -74,7 +74,8 @@ static class ProductChecks
             if (article=="36308") Check((int)item["ports"][1]["width"]==50,"reducer outlet");
             if (article=="LL5020") Check(item["members"].Count()==14,"two spars and twelve rungs");
         }
-        foreach (string code in new[] {"37378","36562","37532","37252","LK0230","LK0203","38002","LR5100"})
+        foreach (string code in new[] {"37378","36562","37532","37252","LK0230","LK0203","38002","LR5100",
+            "CM170600","CM180600","FC37304","FC34247","FC37306","LC0532","LC5320"})
         {
             var item=(await Plan(code))["items"][0];
             Check(item["members"].Any(),"accessory "+code);
@@ -87,12 +88,18 @@ static class ProductChecks
             Check((string)item["xdata"]["DEVICE_Code"]=="FC5010" && item["members"].All(m=>(bool)m["round"]),
                 "wire stock "+form);
         }
+        var branch=await rpc("trays.build_batch",await Plan("FC5010",form:"branch"),null);
+        var branchSpec=await rpc("SYNC_FROM_DWG",new {profile="trays",
+            handles=new[]{(string)branch["items"][0]["handle"]}},null);
+        var kit=branchSpec["ui"]["tables"][0]["rows"].Single(r=>(string)r["code"]=="CM000511");
+        Check((int)kit["total"]==3,"wire branch kits");
         await Plan("35262600",error:"толщина стенки");
         var extension=(await rpc("trays.plan",new {uid="DKC:35262600",point=origin,layer="KNS",wallThickness=0.7},null))["items"][0];
         Check((int)extension["members"][2]["w"]==98 && (int)extension["members"][0]["h"]==41 &&
               (int)extension["ports"][1]["width"]==100 && (double)extension["xdata"]["TRAY_ProjectWall"]==0.7,
               "extension profile and project wall");
         foreach (var (start,adapter,end) in new[] {
+            ("35262","FC15010","FC5010"), ("LL5020","FC15020","FC5020"),
             ("LL5030","LR5100","LL5020"), ("35262","36308","35260"), ("35301","37601","35302") })
         {
             var first=await Plan(start);

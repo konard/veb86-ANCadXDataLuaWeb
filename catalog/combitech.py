@@ -206,14 +206,16 @@ def catalog():
     add('S5',68,'38500','Cover holder','holder',thickness=1.2)
     add('L5',11,'LG5200','External connector GTO LI','connector',height=50,length=350,thickness=2.5)
     add('F5',11,'FC37004','Cover holder','holder',width=9,height=9,length=20,material='Полипропилен')
-    add('F5',13,'FC37306','Connecting plate with a hole in the center','connector',thickness=1.5)
-    add('F5',14,'FC34247','Seven-hole connector','connector',thickness=1.5)
+    add('F5',13,'FC37306','Connecting plate with a hole in the center','connector',height=37,length=80,thickness=1.5)
+    add('F5',14,'FC34247','Seven-hole connector','connector',height=32,length=300,thickness=1.5)
     add('F5',15,'FC37310','Монтажна плата','plate',width=70,length=141,height=25,thickness=2)
-    add('F5',15,'FC37304','Screwless fastening for wire cable tray','connector',thickness=1.5)
+    add('F5',15,'FC37304','Screwless fastening for wire cable tray','connector',height=27,length=237,thickness=1.5)
     add('F5',15,'FC37307','Screwless clamp for wire tray','connector')
     add('F5',16,'CM050620','Screw for mounting the wire cable tray M6×20','screw',width=6,height=6,length=20)
-    add('F5',17,'CM170600','Washer for connecting the wire tray','washer')
-    add('F5',17,'CM180600','Four-leaf washer','washer')
+    add('F5',17,'CM170600','Washer for connecting the wire tray','washer',
+        width=21,length=27.5,height=5.7,parameters=[param('squareHole',7)])
+    add('F5',17,'CM180600','Four-leaf washer','washer',
+        width=20,length=24,height=4,parameters=[param('bore',7),param('arm',13)])
     add('F5',18,'CM000511','Комплект №1','connector',
         bom=[dict(component='DKC:'+code,quantity=1,included=True,verified=True)
              for code in ('CM050620','CM170600','CM180600','CM100600')])
@@ -283,5 +285,26 @@ def catalog():
             for cover in ('35520','35522','35523','35524','35525','35526','35527','35528'):
                 if devices[cover]['width']==width:
                     d['compatibility'].append(link(cover,'TRAY_COVER',d['family'],10,'width'))
+    # F5 p. 14 permits transitions from sheet or ladder to wire. Select
+    # candidates by the listed section and execution, then validate each port.
+    with (here/'wire.csv').open(encoding='utf8') as rows:
+        for row in csv.DictReader(rows):
+            w,h,adapter=int(row['width']),int(row['height']),row['adapter']
+            add('F5',14,adapter,'Wire-to-sheet adapter','transition',width=w,height=h,
+                length=100,thickness=1,material='Сталь',coating='Type 1',compatibility=[],
+                parameters=[param('profile','wire'),param('connectionType','CM000511'),
+                            param('inletProfiles','sheet ladder'),param('sideLength',66)])
+            for tray in devices.values():
+                if (tray.get('generator')!='straight' or tray['coating']=='HDZ'
+                        or (tray['width'],tray['height'])!=(w,h)):
+                    continue
+                if tray['family']=='F5':
+                    tray['forming']=[dict(form='branch',component='DKC:CM000511',quantity=int(row['branchKits']),
+                                          verified=True,source=source('F5',26))]
+                    parent,target=devices[adapter],tray['article']
+                else:
+                    parent,target=tray,adapter
+                parent['compatibility'].append(dict(link(target,'TRAY_CONNECTOR','F5',14,'width','height','material'),
+                                                     verified=False))
     data.update(version='13',devices=list(devices.values()))
     return data

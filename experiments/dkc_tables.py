@@ -66,3 +66,17 @@ with open('catalog/sheet.csv','w',newline='',encoding='utf8') as file:
         height=re.search(r'\bH(50|80|100)\b',text)[1]
         codes=re.findall(r'\b3\d{4}(?:HDZ)?\b',text)
         out.writerow([page,height,' '.join(dict.fromkeys(codes))])
+
+with open('catalog/wire.csv','w',newline='',encoding='utf8') as file:
+    out=csv.writer(file,lineterminator='\n')
+    out.writerow(['height','width','adapter','branchKits'])
+    folder=Path(sys.argv[1])
+    table=(folder/'F5-26.txt').read_text(encoding='utf8')
+    for line in (folder/'F5-14.txt').read_text(encoding='utf8').splitlines():
+        if re.fullmatch('H(50|80|100)',line.strip()):
+            height=line.strip()[1:]
+        match=re.fullmatch(r'(\d+)\s+(FC1\d{4})',line.strip())
+        if match:
+            width,code=match.groups()
+            kits=re.search(rf'\b{height}х{width}\s+(\d+)\b',table)[1]
+            out.writerow([height,width,code,kits])

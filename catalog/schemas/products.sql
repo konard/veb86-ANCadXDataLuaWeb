@@ -36,3 +36,7 @@ CREATE TABLE IF NOT EXISTS JointConsumption(
  device INTEGER REFERENCES Device, connection TEXT NOT NULL, component TEXT NOT NULL,
  quantity REAL NOT NULL CHECK(quantity>0), source TEXT NOT NULL, verified INTEGER NOT NULL,
  PRIMARY KEY(device,connection,component));
+CREATE TABLE IF NOT EXISTS FormConsumption(
+ device INTEGER REFERENCES Device, form TEXT NOT NULL, component TEXT NOT NULL,
+ quantity REAL NOT NULL CHECK(quantity>0), source TEXT NOT NULL, verified INTEGER NOT NULL,
+ PRIMARY KEY(device,form,component));

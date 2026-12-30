@@ -68,6 +68,14 @@ function specification(entities, reserve)
                         ends[id]=nil
                     end
                 end
+                for _,rule in ipairs(card.forming) do
+                    if rule.verified==1 and rule.form==p.TRAY_Form then
+                        local part=catalog.product(rule.component)
+                        local make,code=string.match(rule.component,"^([^:]+):(.+)$")
+                        add(code or rule.component,part and part.name or rule.component,
+                            make or card.manufacturer,rule.quantity,0,e.handle,false,part,"Формирование",rule.source)
+                    end
+                end
                 local supplied = {}
                 for _,line in ipairs(card.bom) do
                     if line.verified==1 and line.included==1 then supplied[line.component]=line.quantity end

@@ -76,7 +76,7 @@ function product_plan(o)
     local wire = (p.profile=="wire" or d.family=="F5") and not cover and d.generator=="straight"
     local ladder = (p.profile=="ladder" or d.family=="L5") and not cover
     local t = positive(wire and p.wireDiameter or p.wallThickness or p.thickness or projectWall or
-        ((kind=="screw" or kind=="holder") and w),"thickness")
+        ((kind=="screw" or kind=="holder") and w) or (kind=="washer" and h),"thickness")
     local r = o.form and o.radius or p.radius
     local tail = p.tail or 0
     if kind=="adjustable_elbow" and p.maxAngle then
@@ -178,6 +178,15 @@ function product_plan(o)
         port(a.pos,dir,up,a.w,a.h)
     end
     port(O,{-1,0,0},Z,w,h)
+    if kind=="transition" and p.inletProfiles then
+        assert(o.continue,"Начните переход с лотка")
+        assert(pt.profile and string.find(" "..p.inletProfiles.." "," "..pt.profile.." ",1,true),"Профиль входа")
+        local input=catalog.product(pt.uid)
+        assert(input and input.generator=="straight","Вход переходника")
+        local incoming=ports[1]
+        incoming.profile,incoming.family=pt.profile,pt.family
+        incoming.coating,incoming.connectionType=pt.coating,pt.connectionType
+    end
     if o.continue then joint(pt,ports[1]) end
     if kind=="extension" then
         local finish={positive(l,"length"),0,0}
@@ -194,6 +203,14 @@ function product_plan(o)
         beam({leg,side,h/2},{leg,out,h/2},t,h,Z)
         beam({leg,out,h/2},{leg*2,out,h/2},t,h,Z)
         port({leg*2,-p.reduction/2,0},X,Z,w-p.reduction,h)
+    elseif kind=="transition" and p.inletProfiles then
+        local side=positive(p.sideLength,"sideLength")
+        beam({0,0,t/2},{l,0,t/2},w,t,Z)
+        for _,sign in ipairs({-1,1}) do
+            local u=sign*(w-t)/2
+            beam({0,u,h/2},{side,u,h/2},t,h,Z)
+        end
+        port({l,0,0},X,Z,w,h)
     elseif kind=="reducer" or kind=="transition" then
         run(O,X,Z,l,positive(p.width2,"width2"),p.height2 or h)
     elseif kind=="tee_h" or kind=="cross" or kind=="tee_v" then
@@ -292,6 +309,21 @@ function product_plan(o)
     elseif kind=="plate" then
         beam({0,0,t/2},{positive(l,"length"),0,t/2},w,t,Z)
         beam({0,0,h/2},{t,0,h/2},w,h,Z)
+    elseif kind=="washer" and (p.squareHole or p.bore) then
+        local hole=positive(p.squareHole or p.bore,"hole")
+        assert(hole<math.min(w,l),"Отверстие шайбы")
+        local depth=p.arm or l
+        for _,sign in ipairs({-1,1}) do
+            local v=sign*(w+hole)/4
+            beam({(l-depth)/2,v,h/2},{(l+depth)/2,v,h/2},(w-hole)/2,h,Z)
+        end
+        local n=p.bore and 12 or 1
+        for i=1,n do
+            local u=hole*((i-0.5)/n-0.5)
+            local half=p.bore and math.sqrt(hole*hole/4-u*u) or hole/2
+            beam({0,u,h/2},{l/2-half,u,h/2},hole/n,h,Z)
+            beam({l/2+half,u,h/2},{l,u,h/2},hole/n,h,Z)
+        end
     elseif has(groups.mounting,kind) then
         beam(O,{positive(l,"length"),0,0},w,h,Z,kind=="screw" or kind=="washer" or kind=="fastener")
     else error("Нет генератора "..kind) end

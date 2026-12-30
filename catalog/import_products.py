@@ -26,7 +26,7 @@ def upsert(db, table, keys, row):
 
 def load_device(db, make, item, kind):
     row = item.copy()
-    nested = {k: row.pop(k, []) for k in ('parameters', 'geometry', 'bom', 'compatibility', 'ratings', 'joints')}
+    nested = {k: row.pop(k, []) for k in ('parameters', 'geometry', 'bom', 'compatibility', 'ratings', 'joints', 'forming')}
     if not row['article'] or row['article'].startswith('DEMO-') or not row['source']:
         raise ValueError(row)
     row.setdefault('verified', False)
@@ -35,6 +35,7 @@ def load_device(db, make, item, kind):
     device, = db.execute('SELECT id FROM Device WHERE manufacturer=? AND article=?',
                          (make, row['article'])).fetchone()
     for key, table, fields in (
+            ('forming', 'FormConsumption', ('form','component')),
             ('joints', 'JointConsumption', ('connection','component')),
             ('parameters', 'DeviceParameters', ('key',)),
             ('geometry', 'DeviceGeometry', ('kind', 'format')),

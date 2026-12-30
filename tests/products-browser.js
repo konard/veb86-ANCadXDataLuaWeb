@@ -37,7 +37,13 @@ async page => {
   await search("35262600");
   await page.fill("#product-wall","0.7");
   await click("#product-preview");
+  await search("35262");
+  await click("#product-pick");
+  await search("FC15010");
+  await click("#product-preview");
+  await click("#product-next");
   await search("FC5010");
+  await click("#product-next");
   await page.selectOption("#product-form","turn_h");
   await page.fill("#product-radius","150");
   await click("#product-preview");
