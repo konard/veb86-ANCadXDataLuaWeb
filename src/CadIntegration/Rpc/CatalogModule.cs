@@ -65,8 +65,19 @@ internal sealed partial class CatalogModule : IDisposable
         if (args["database"] is JValue db && db.Type == JTokenType.String && (string)db != catalog.ActivePath)
             throw new InvalidOperationException("База изменена в другом окне. Обновите страницу.");
         if (command.StartsWith("TRAYS.", StringComparison.Ordinal)) return Trays(command, args);
+        var products = lua.Products;
+        var uid = (string)args["uid"];
         switch (command)
         {
+            case "CATALOG.MANUFACTURERS": return new { manufacturers = products.List(false) };
+            case "CATALOG.CATALOGS": return new { catalogs = products.List(true) };
+            case "CATALOG.SEARCH": return new { devices = products.Search(args) };
+            case "CATALOG.PRODUCT": return products.Card(uid);
+            case "CATALOG.ACCESSORIES": return new { accessories = products.Accessories(uid) };
+            case "CATALOG.COMPATIBILITY": return new { status = products.Check(uid, (string)args["target"], (string)args["type"]) };
+            case "CATALOG.BOM": return new { bom = products.Card(uid)["bom"] };
+            case "CATALOG.GEOMETRY": return new { geometry = products.Card(uid)["geometry"] };
+            case "CATALOG.GENERATORS": return lua.Generators(Path.Combine(profiles, "trays"));
             case "CATALOG.SELECT_DB":
                 catalog.SelectDatabase((string)args["path"]);
                 pending.Clear();

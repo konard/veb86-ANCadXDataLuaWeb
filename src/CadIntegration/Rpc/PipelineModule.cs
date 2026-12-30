@@ -82,7 +82,7 @@ internal sealed class PipelineModule : IDisposable
         try
         {
             var service = new Catalog.CatalogService(root, storage);
-            lua = new LuaPipelineHost(service);
+            lua = new LuaPipelineHost(service, new Catalog.Products(root));
             foreach (var name in new[] { "GET_PROFILES", "SYNC_FROM_DWG", "UPDATE_STATE", "WRITE_TO_DWG",
                                          "SELECT_IN_DWG", "EXPORT_XLSX", "SAVE_SNAPSHOT" })
                 module.RegisterCommand("XDW_" + name, Dispatch);
