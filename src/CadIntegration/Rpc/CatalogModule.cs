@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 
 namespace ANcadXDataLuaWeb;
 
-internal sealed class CatalogModule : IDisposable
+internal sealed partial class CatalogModule : IDisposable
 {
     private readonly IpcModule ipc;
     private readonly IIpcService server;
@@ -32,12 +32,14 @@ internal sealed class CatalogModule : IDisposable
         try
         {
             foreach (var name in CatalogRpc.Commands) ipc.RegisterCommand("CATALOG." + name, Dispatch);
+            foreach (var name in new[] { "PICK_POINT", "PLAN", "BUILD_BATCH", "RESULT" })
+                ipc.RegisterCommand("TRAYS." + name, Dispatch);
         }
         catch { ipc.Dispose(); throw; }
     }
 
     public void Dispose() => ipc.Dispose();
-    public void Close(object document) => pending.Remove(document);
+    public void Close(object document) { pending.Remove(document); traySessions.Remove(document); }
 
     private IpcMessage Dispatch(IpcMessage request)
     {
@@ -62,6 +64,7 @@ internal sealed class CatalogModule : IDisposable
     {
         if (args["database"] is JValue db && db.Type == JTokenType.String && (string)db != catalog.ActivePath)
             throw new InvalidOperationException("База изменена в другом окне. Обновите страницу.");
+        if (command.StartsWith("TRAYS.", StringComparison.Ordinal)) return Trays(command, args);
         switch (command)
         {
             case "CATALOG.SELECT_DB":

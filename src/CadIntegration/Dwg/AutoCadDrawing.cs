@@ -14,7 +14,7 @@ using Application = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace ANcadXDataLuaWeb;
 
-internal sealed class AutoCadDrawing : IDrawing
+internal sealed partial class AutoCadDrawing : IDrawing
 {
     private readonly Document document = Application.DocumentManager.MdiActiveDocument
         ?? throw new InvalidOperationException("Нет активного документа.");
@@ -38,7 +38,7 @@ internal sealed class AutoCadDrawing : IDrawing
         }).ToArray();
     }
 
-    public JArray Read(string scope, ISet<string> systemTypes)
+    public JArray Read(string scope, ISet<string> systemTypes, bool trays = false)
     {
         using var locked = document.LockDocument();
         using var tx = Db.TransactionManager.StartOpenCloseTransaction();
@@ -65,7 +65,8 @@ internal sealed class AutoCadDrawing : IDrawing
                 if (buffer != null) yield return reader.ReadEntity(entity);
             }
         }
-        var result = BobrovDwgReader.Collect(ReadObjects(), Schema(tx), systemTypes);
+        var schema = trays ? new SchemaSnapshot(AutoCadSchemaNod.Read(tx, Db).ToResult()) : Schema(tx);
+        var result = BobrovDwgReader.Collect(ReadObjects(), schema, systemTypes, p => ((Point3d)p).ToArray());
         tx.Commit();
         return result;
     }

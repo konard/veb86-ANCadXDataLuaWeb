@@ -10,8 +10,11 @@ namespace ANcadXDataLuaWeb;
 internal interface IDrawing
 {
     object Document { get; }
+    object PickPoint();
+    JArray PathVertices();
+    JArray Build(TrayPart[] parts);
     DwgEntityDto[] Raw(string[] handles);
-    JArray Read(string scope, ISet<string> systemTypes);
+    JArray Read(string scope, ISet<string> systemTypes, bool trays = false);
     int Select(string[] handles, bool zoom);
     int Write(JArray updates);
 }
@@ -39,7 +42,7 @@ internal static class BobrovDwgReader
     }
 
     public static JArray Collect(IEnumerable<EntityDataSnapshot> snapshots, SchemaSnapshot schema,
-        ISet<string> systemTypes)
+        ISet<string> systemTypes, Func<object, double[]> readPoint = null)
     {
         var entities = new JArray();
         foreach (var snapshot in snapshots)
@@ -63,6 +66,13 @@ internal static class BobrovDwgReader
                 if (RepeatItems.IsRepeat(p) || values.Find(p.Id)?.IsTable == true) continue;
                 if (calc.Value(p.Id) is object value) props[p.Id] = new JValue(value);
             }
+
+            if (values.Template == "CableTray3D")
+                foreach (var field in values.Values.Where(v => v.Stored.Count == 1 && v.Stored[0].TypeCode == 1011))
+                {
+                    var point = field.Stored[0].Value;
+                    props[field.Id] = new JArray(readPoint == null ? (double[])point : readPoint(point));
+                }
 
             var repeats = new JObject();
             foreach (var group in schema.Parameters.Repeats)

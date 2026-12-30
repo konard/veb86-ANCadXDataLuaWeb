@@ -49,7 +49,7 @@ static class Checks
             (double)source[0]["geomLength"] == 12.5 && (string)source[2]["repeats"]["conn"][0]["SL"] == "Л-1" &&
             (string)source[2]["props"]["conn_Feeder"] == "ЩР-1 / Гр. 1" &&
             source[2]["props"]["Load"].Type == JTokenType.Float, "v2 types, schema defaults, geometry, formula, Repeat and filter");
-        Check((await Rpc("GET_PROFILES", new {}))["profiles"].Count() == 2, "discover profiles");
+        Check((await Rpc("GET_PROFILES", new {}))["profiles"].Count() == 3, "discover profiles");
         var result = await Rpc("SYNC_FROM_DWG", first);
         var row = result["ui"]["tables"][0]["rows"].Single();
         Check((double)row["amount"] == 20 && (string)row["mark"] == "Кабель Б" &&
@@ -157,6 +157,7 @@ end");
             "clear pending on success");
         result = await Rpc("SYNC_FROM_DWG", new { profile });
         Check((string)result["ui"]["tables"][0]["rows"][0]["name"] == edit.value, "readback");
+        await TrayChecks.Run(Rpc, drawing, client);
         await CatalogChecks.Run(Rpc, data, drawing, switchTo, client);
         module.Close(drawing);
         await Rpc("UPDATE_STATE", edit, "активный");
