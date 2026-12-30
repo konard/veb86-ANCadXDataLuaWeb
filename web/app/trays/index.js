@@ -1,5 +1,6 @@
 import {request} from "../core/rpc.js";
 import "./style.css";
+import {products} from "./products.js";
 
 const parts = [
   ["straight", "Прямой", "M5 12H43 M5 24H43"],
@@ -46,7 +47,7 @@ function filter() {
     groups.get(card.type).append(new Option(card.title,card.code));
   }
   $("#tray-pick,#tray-read").prop("disabled", !series.val());
-  $("#tray-next").prop("disabled", !series.val() || !last);
+  $("#tray-next").prop("disabled", !series.val() || !last || !!last.ports[0]?.uid);
   clearPlan();
 }
 
@@ -112,6 +113,8 @@ async function build(batch, append) {
   $("#tray-next").prop("disabled",!last);
   $("#tray-port").empty().prop("hidden", !last || last.ports.length < 2)
     .append(last?.ports.map((_,i) => new Option(["Прямо","Влево","Вправо"][i],i)) || []);
+  $("#product-next").prop("disabled", !last?.ports[0]?.uid);
+  $("#tray-next").prop("disabled", !last || !!last.ports[0]?.uid);
   await specification();
   return "Построено · " + result.items.length + " шт";
 }
@@ -156,3 +159,5 @@ $("#tray-export").on("click",action(async () => {
   return "Ведомость готова";
 }));
 export const trays = action(load);
+
+products(action,operation,build,()=>last && {document:last.document,point:last.ports[$("#tray-port").val()]});

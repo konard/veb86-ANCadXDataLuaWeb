@@ -65,9 +65,51 @@
   <main id="designer" hidden></main>
   <main id="trays" hidden>
     <div class="controls">
+      <button id="product-toggle" aria-expanded="false" aria-controls="product-panel">Каталоги изделий</button>
       <label>База <select id="tray-db"></select></label>
       <span id="tray-message" role="status"></span>
     </div>
+    <section class="card" id="product-panel" hidden>
+      <form id="product-search">
+        <label>Каталог<select name="manufacturer" id="manufacturer"></select></label>
+        <label>Семейство<input name="family" placeholder="S5, L5, F5"></label>
+        <label>Серия<input name="series"></label>
+        <label>Тип изделия<select name="generator" id="product-generator"></select></label>
+        <label>Ширина, мм<input name="width" type="number" min="0" step="any"></label>
+        <label>Высота, мм<input name="height" type="number" min="0" step="any"></label>
+        <label>Покрытие<input name="coating"></label>
+        <label>Артикул или название<input name="search"></label>
+        <button class="tray-primary">Найти</button>
+      </form>
+      <div class="product-columns">
+        <div>
+          <select id="product-results" size="10" aria-label="Изделия"></select>
+          <div class="tray-actions"><button id="product-prev">Назад</button><span id="product-range"></span><button id="product-more">Далее</button></div>
+        </div>
+        <div id="product-detail"></div>
+        <div id="product-tools" hidden>
+          <strong class="unverified">Расчётная модель · геометрия не проверена</strong>
+          <canvas id="product-view" width="420" height="190" hidden></canvas>
+          <div id="product-wire" hidden>
+            <label>Формирование<select id="product-form">
+              <option value="">Прямой</option><option value="trim">Подрезка</option>
+              <option value="bend">Сгибание</option><option value="turn_h">Поворот в плане</option>
+              <option value="turn_v">Вертикальный поворот</option><option value="branch">Т-ответвление</option>
+              <option value="cross_wire">Крестовина</option>
+            </select></label>
+            <label>Радиус, мм<input id="product-radius" type="number" min="1"></label>
+            <label>Отрезок, мм<input id="product-cut" type="number" min="1"></label>
+          </div>
+          <label>Угол сгиба, °<input id="product-angle" type="number" value="45"></label>
+          <label>Высота под крышкой, мм<input id="mount-height" type="number" min="1"></label>
+          <div class="tray-actions">
+            <button id="product-preview">Схема</button>
+            <button class="tray-primary" id="product-pick">Добавить в DWG</button>
+            <button id="product-next" disabled>Продолжить</button>
+          </div>
+        </div>
+      </div>
+    </section>
     <div class="tray-layout">
       <section class="card" id="tray-options">
         <h2>Система КНС</h2>

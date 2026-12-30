@@ -49,7 +49,8 @@ function product_plan(o)
         kind=({trim="straight",bend="adjustable_elbow",turn_h="elbow_h90",turn_v="elbow_v_down",
             branch="tee_h",cross_wire="cross"})[o.form]
     end
-    local w,h = positive(p.width1 or p.width,"width"),positive(p.height1 or p.height,"height")
+    local w,h = positive(p.width1 or p.width or (kind=="divider" and p.thickness),"width"),
+        positive(p.height1 or p.height or (cover and o.mountHeight),"height")
     local l = p.length or 0
     if o.cut then
         assert(o.cut>0 and o.cut<=l and kind=="straight","Длина заготовки")
@@ -57,8 +58,15 @@ function product_plan(o)
     end
     local wire = d.family=="F5" and not cover and d.generator=="straight"
     local ladder = d.family=="L5" and not cover
-    local t = positive(wire and p.wireDiameter or p.wallThickness or p.thickness,"thickness")
+    local t = positive(wire and p.wireDiameter or p.wallThickness or p.thickness or
+        (kind=="screw" and w),"thickness")
     local r = o.form and o.radius or p.radius
+    local tail = p.tail or 0
+    if kind=="adjustable_elbow" and p.maxAngle then
+        assert(o.angle and o.angle>0 and o.angle<=p.maxAngle,"Проверьте угол")
+        -- Developed outer edge length determines the radius of the formed bend.
+        r=l/math.rad(o.angle)-w
+    end
     local pt = o.point
     local yaw = math.rad(pt.rotationDeg or 0)
     local x,z = pt.direction or {math.cos(yaw),math.sin(yaw),0},pt.up or {0,0,1}
@@ -87,13 +95,13 @@ function product_plan(o)
     local function span(a,b)
         local width,height=(a.w+b.w)/2,(a.h+b.h)/2
         if cover then
-            beam(a.at(0,a.h+t/2),b.at(0,b.h+t/2),width,t,a.up)
+            beam(a.at(0,t/2),b.at(0,t/2),width,t,a.up)
             return
         end
         for _,sign in ipairs({-1,1}) do
             local u,v=sign*(a.w-t)/2,sign*(b.w-t)/2
             if wire then
-                for level=t/2,h-t/2,positive(p.meshWidth,"meshWidth") do
+                for level=t/2,h-t/2-0.001,positive(p.meshWidth,"meshWidth") do
                     beam(a.at(u,level),b.at(v,level),t,t,a.up,true)
                 end
                 beam(a.at(u,h-t/2),b.at(v,h-t/2),t,t,a.up,true)
@@ -112,7 +120,7 @@ function product_plan(o)
     local function rung(a)
         if cover or not (wire or ladder) then return end
         local u=(a.w-t)/2
-        beam(a.at(-u,t/2),a.at(u,t/2),wire and t or positive(p.rungWidth,"rungWidth"),t,a.up,wire)
+        beam(a.at(-u,t/2),a.at(u,t/2),wire and t or positive(p.rungWidth,"rungWidth"),p.rungThickness or t,a.up,wire)
         if wire then
             for _,v in ipairs({-u,u}) do beam(a.at(v,t/2),a.at(v,h-t/2),t,t,a.dir,true) end
         end
@@ -140,12 +148,33 @@ function product_plan(o)
     elseif kind=="reducer" or kind=="transition" then
         run(O,X,Z,l,positive(p.width2,"width2"),p.height2 or h)
     elseif kind=="tee_h" or kind=="cross" or kind=="tee_v" then
-        local reach=positive(p.reach or (r and r+w/2),"reach")
+        local branchWidth=p.width2 or w
+        local vertical=kind=="tee_v"
+        local reach=positive(p.reach or (r and r+tail+w/2),"reach")
+        if vertical and p.deviceType=="TD" then reach=130+h/2
+        elseif vertical and p.deviceType and string.sub(p.deviceType,1,3)=="TDS" then reach=130+branchWidth/2 end
         run(O,X,Z,reach*2)
         local center={reach,0,0}
-        if kind=="tee_v" then run(center,Z,{-1,0,0},reach)
+        if vertical then
+            local side=p.deviceType~="TD"
+            local up=side and Y or {-1,0,0}
+            local down={0,0,-1}
+            local length=side and 160 or 129
+            span(station(center,down,up,branchWidth),station(shift(center,down,length),down,up,branchWidth))
+            port(shift(center,down,length),down,up,branchWidth,h)
         else run(center,Y,Z,reach) end
         if kind=="cross" then run(center,{0,-1,0},Z,reach) end
+    elseif kind=="hinge_elbow" then
+        local angle=math.rad(o.angle or 0)
+        assert(math.abs(angle)<math.pi,"Угол шарнира")
+        local mid={positive(l,"length")/2,0,0}
+        local dir,up={math.cos(angle),0,math.sin(angle)},{-math.sin(angle),0,math.cos(angle)}
+        local finish=shift(mid,dir,l/2)
+        span(station(O,X,Z),station(mid,X,Z))
+        span(station(mid,dir,up),station(finish,dir,up))
+        rung(station(shift(O,X,l/4),X,Z))
+        rung(station(shift(mid,dir,l/4),dir,up))
+        port(finish,dir,up,w,h)
     elseif string.find(kind,"elbow",1,true) or kind=="cable_bend_limiter" then
         assert(has(groups.fittings,kind) or kind=="cable_bend_limiter","Тип отвода")
         local vertical=string.find(kind,"elbow_v",1,true) or kind=="hinge_elbow"
@@ -154,16 +183,27 @@ function product_plan(o)
         local angle=math.rad(positive(degrees or (kind=="elbow_h45" and 45 or 90),"angle"))
         assert(angle<math.pi,"Угол отвода")
         local radius=positive(r,"radius")+(vertical and (sign>0 and h or 0) or w/2)
-        local a=station(O,X,Z)
+        local start={tail,0,0}
+        local a=station(start,X,Z)
+        if tail>0 then span(station(O,X,Z),a) end
         local n=math.ceil(angle*12/math.pi)
         for i=1,n do
             local s,c=math.sin(angle*i/n),math.cos(angle*i/n)
             local side=vertical and Z or Y
-            local b=station(shift({radius*s,0,0},side,sign*radius*(1-c)),shift({c,0,0},side,sign*s),
-                vertical and {-sign*s,0,c} or Z)
+            local up=vertical and {-sign*s,0,c} or Z
+            if p.roll then
+                local roll=math.rad(p.roll*i/n)
+                up=shift({0,math.sin(roll),0},up,math.cos(roll))
+            end
+            local b=station(shift({tail+radius*s,0,0},side,sign*radius*(1-c)),shift({c,0,0},side,sign*s),up)
             span(a,b)
             if i%2==1 then rung(b) end
             a=b
+        end
+        if tail>0 then
+            local finish=station(shift(a.pos,a.dir,tail),a.dir,a.up)
+            span(a,finish)
+            a=finish
         end
         port(a.pos,a.dir,a.up,w,h)
     elseif kind=="divider" or kind=="connector" then

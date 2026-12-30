@@ -21,3 +21,17 @@
   .tray-layout { grid-template-columns:1fr }
   #tray-parts { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
+#product-panel { margin-bottom:18px }
+#product-search,.product-columns { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); align-items:end }
+.product-columns { grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); align-items:start; margin-top:20px }
+#product-panel label { display:grid; gap:4px; color:var(--muted); font-size:13px; margin-top:8px }
+#product-panel :is(input,select,canvas,img) { width:100%; min-width:0 }
+#product-results { padding:4px; height:285px }
+#product-results option { padding:5px }
+#product-detail { overflow-wrap:anywhere }
+#product-detail h3 { margin:0 }
+#product-detail h4 { margin:16px 0 6px }
+#product-detail dl { display:grid; grid-template-columns:auto 1fr; gap:3px }
+#product-detail button { margin:2px 0; padding:4px 8px }
+#product-view { background:var(--wash); margin-top:12px }
+.unverified { color:#985004 }

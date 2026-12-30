@@ -1,0 +1,56 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+
+static class ProductChecks
+{
+    public static async Task Run(Func<string,object,string,Task<JToken>> rpc)
+    {
+        void Check(bool ok, string label)
+        {
+            if (!ok) throw new Exception(label);
+            Console.WriteLine("OK " + label);
+        }
+        Task<JToken> Call(string name, object args) => rpc("catalog."+name,args,null);
+        var list = await Call("catalogs",new {});
+        Check(list["catalogs"].Count() >= 2 && !list.ToString().Contains(".sqlite"), "registry without paths");
+        var search = await Call("search",new { manufacturer="DKC",family="S5",width=100,height=50,limit=2 });
+        Check(search["devices"].Count()==2 && search["devices"].All(d => (int)d["width"]==100),"filter and limit");
+        Check(!(await Call("search",new {manufacturer="EQUIPMENT"}))["devices"].Any(),"separate equipment file");
+        Check((await Call("generators",new {}))["forming"].Count()==6,"forming operations");
+        Check((int)(await Call("product",new {uid="DKC:36014"}))["width"]==150,"CPO article");
+        Check((string)(await Call("compatibility",new {uid="DKC:35262",target="DKC:35522",type="TRAY_COVER"}))["status"]=="confirmed",
+            "documented cover");
+        Check((string)(await Call("compatibility",new {uid="DKC:35262",target="DKC:35022",type="TRAY_ACCESSORY"}))["status"]=="unknown",
+            "size alone is insufficient");
+        var origin = JObject.Parse("{origin:[0,0,0],rotationDeg:0}");
+        Task<JToken> Plan(string article, JToken start=null, string form=null, string error=null) =>
+            rpc("trays.plan",new {uid="DKC:"+article,layer="KNS",point=start??origin,@continue=start!=null,
+                angle=45,radius=150,cut=form=="trim"?(int?)500:null,form},error);
+        await Plan("LX8304K",error:"не проверены");
+        foreach (var (article,count) in new[] { ("35262",2), ("36002",2), ("36122",3), ("36182",4),
+            ("36308",2), ("37519",3), ("36014",2), ("LL5020",2), ("LT5302",3), ("LX5302",4), ("LE5002",2) })
+        {
+            var item=(await Plan(article))["items"][0];
+            Check(item["ports"].Count()==count && item["members"].Count()>=3,"geometry "+article);
+            if (article=="36308") Check((int)item["ports"][1]["width"]==50,"reducer outlet");
+            if (article=="LL5020") Check(item["members"].Count()==14,"two spars and twelve rungs");
+        }
+        foreach (string form in new[] {"trim","bend","turn_h","turn_v","branch","cross_wire"})
+        {
+            var item=(await Plan("FC5010",form:form))["items"][0];
+            Check((string)item["xdata"]["DEVICE_Code"]=="FC5010" && item["members"].All(m=>(bool)m["round"]),
+                "wire stock "+form);
+        }
+        var straight=await Plan("35262");
+        var port=straight["items"][0]["ports"][1];
+        await Plan("35264",port,error:"порт");
+        var fitting=await Plan("36002",port);
+        var batch=await rpc("trays.build_batch",fitting,null);
+        var report=await rpc("SYNC_FROM_DWG",new {profile="trays",handles=new[]{(string)batch["items"][0]["handle"]}},null);
+        var rows=report["ui"]["tables"][0]["rows"];
+        var screws=rows.Single(r=>(string)r["code"]=="CM010610");
+        Check(rows.Count()==5 && (int)screws["quantity"]==12 && (int)screws["total"]==0,"included screws excluded from purchase");
+    }
+}

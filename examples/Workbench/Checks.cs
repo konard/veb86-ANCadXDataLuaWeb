@@ -158,6 +158,7 @@ end");
         result = await Rpc("SYNC_FROM_DWG", new { profile });
         Check((string)result["ui"]["tables"][0]["rows"][0]["name"] == edit.value, "readback");
         await TrayChecks.Run(Rpc, drawing, client);
+        await ProductChecks.Run(Rpc);
         await CatalogChecks.Run(Rpc, data, drawing, switchTo, client);
         module.Close(drawing);
         await Rpc("UPDATE_STATE", edit, "активный");

@@ -121,6 +121,7 @@ internal sealed partial class LuaPipelineHost
                     var result = new JObject();
                     foreach (var pair in table.Pairs)
                     {
+                        if (pair.Value.IsNil()) continue;
                         if (pair.Key.Type != DataType.String)
                             throw new InvalidDataException("Lua — ожидается строковый ключ.");
                         result.Add(pair.Key.String, Export(pair.Value, depth + 1));

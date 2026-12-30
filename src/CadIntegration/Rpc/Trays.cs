@@ -24,7 +24,7 @@ internal sealed partial class CatalogModule
             throw new InvalidOperationException("Изменился активный чертёж.");
         if (command == "TRAYS.PLAN")
         {
-            var vertices = args["part"] == null ? drawing.PathVertices() : new JArray();
+            var vertices = args["part"] == null && args["uid"] == null ? drawing.PathVertices() : new JArray();
             var plan = lua.Plan(Path.Combine(profiles, "trays"), vertices, args);
             plan["document"] = session.Id;
             return plan;
