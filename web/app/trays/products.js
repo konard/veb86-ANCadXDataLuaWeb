@@ -125,6 +125,11 @@ export function products(action, operation, build, endpoint) {
   async function search(page=0) {
     offset=page;
     const args=Object.fromEntries(new FormData(filters[0]));
+    args.ratings={};
+    for (const key of ["current","voltage","poles"]) {
+      if (args[key]) args.ratings[key]=Number(args[key]);
+      delete args[key];
+    }
     const {devices}=await rpc("search",{...args,limit,offset});
     const results=$("#product-results").empty();
     for (const d of devices)
@@ -137,14 +142,29 @@ export function products(action, operation, build, endpoint) {
     if (devices.length) await show(devices[0].uid);
   }
 
+  async function changeCatalog() {
+    const fields=await rpc("filters",{manufacturer:manufacturer.val()});
+    filters.find("input").val("");
+    filters.find("datalist").remove();
+    for (const [key,values] of Object.entries(fields)) {
+      const id="options-"+key;
+      filters.find("[name="+key+"]").attr("list",id);
+      $("<datalist>").attr("id",id).append(values.map(v=>new Option(v,v))).appendTo(filters);
+    }
+    const electrical=manufacturer.find(":selected").data("kind")==="equipment";
+    filters.find("[name=current],[name=voltage],[name=poles]").closest("label").prop("hidden",!electrical);
+    $("#product-generator").val("").closest("label").prop("hidden",electrical);
+    await search();
+  }
+
   async function open() {
     if (panel.prop("hidden")) return;
     const {catalogs}=await rpc("catalogs");
-    manufacturer.empty().append(catalogs.map(c=>new Option(c.name+" · "+c.version,c.code)));
+    manufacturer.empty().append(catalogs.map(c=>$(new Option(c.name+" · "+c.version,c.code)).data("kind",c.kind)[0]));
     const groups=await rpc("generators");
     $("#product-generator").empty().append(new Option("Все",""),
       ...[...groups.linear,...groups.fittings,...groups.mounting].map(g=>new Option(labels[g]||g,g)));
-    if (catalogs.length) await search();
+    if (catalogs.length) await changeCatalog();
     else throw Error("Нет подключённых каталогов");
   }
   async function place(mode) {
@@ -166,7 +186,7 @@ export function products(action, operation, build, endpoint) {
     await open();
   }));
   filters.on("submit",e=>{e.preventDefault();action(()=>search())();});
-  manufacturer.on("change",action(()=>search()));
+  manufacturer.on("change",action(changeCatalog));
   $("#product-prev").on("click",action(()=>search(offset-limit)));
   $("#product-more").on("click",action(()=>search(offset+limit)));
   $("#product-results").on("change",action(()=>show($("#product-results").val())));

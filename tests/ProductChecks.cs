@@ -15,6 +15,7 @@ static class ProductChecks
         Task<JToken> Call(string name, object args) => rpc("catalog."+name,args,null);
         var list = await Call("catalogs",new {});
         Check(list["catalogs"].Count() >= 2 && !list.ToString().Contains(".sqlite"), "registry without paths");
+        Check((await Call("filters",new {manufacturer="DKC"}))["family"].Count()==3,"families from database");
         var search = await Call("search",new { manufacturer="DKC",family="S5",width=100,height=50,limit=2 });
         Check(search["devices"].Count()==2 && search["devices"].All(d => (int)d["width"]==100),"filter and limit");
         Check(!(await Call("search",new {manufacturer="EQUIPMENT"}))["devices"].Any(),"separate equipment file");

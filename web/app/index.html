@@ -72,12 +72,16 @@
     <section class="card" id="product-panel" hidden>
       <form id="product-search">
         <label>Каталог<select name="manufacturer" id="manufacturer"></select></label>
-        <label>Семейство<input name="family" placeholder="S5, L5, F5"></label>
+        <label>Семейство<input name="family"></label>
         <label>Серия<input name="series"></label>
-        <label>Тип изделия<select name="generator" id="product-generator"></select></label>
+        <label>Тип изделия<input name="deviceType"></label>
+        <label>Генератор<select name="generator" id="product-generator"></select></label>
         <label>Ширина, мм<input name="width" type="number" min="0" step="any"></label>
         <label>Высота, мм<input name="height" type="number" min="0" step="any"></label>
         <label>Покрытие<input name="coating"></label>
+        <label hidden>Ток, А<input name="current" type="number" step="any"></label>
+        <label hidden>Напряжение, В<input name="voltage" type="number" step="any"></label>
+        <label hidden>Полюсы<input name="poles" type="number"></label>
         <label>Артикул или название<input name="search"></label>
         <button class="tray-primary">Найти</button>
       </form>

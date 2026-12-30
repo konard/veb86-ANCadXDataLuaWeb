@@ -17,7 +17,7 @@ public sealed class Products
 
     public Products(string root) => directory = Path.Combine(root, "data");
 
-    public JArray List(bool connected)
+    private void Refresh()
     {
         string path = Path.Combine(directory, "system.sqlite");
         if (!File.Exists(path))
@@ -43,12 +43,17 @@ public sealed class Products
             }
             registryStamp = stamp;
         }
+    }
+
+    public JArray List(bool connected)
+    {
+        Refresh();
         return new JArray(registry.Where(r => !connected || (int)r["active"] == 1));
     }
 
     private string FileFor(string code)
     {
-        List(true);
+        Refresh();
         return code != null && paths.TryGetValue(code, out var path) && File.Exists(path)
             ? path : throw new ArgumentException("Каталог не подключён");
     }
@@ -63,6 +68,16 @@ public sealed class Products
             return db;
         }
         catch { db.Dispose(); throw; }
+    }
+
+    public JObject Filters(string code)
+    {
+        using var db = Open(FileFor(code));
+        var fields = new JObject();
+        foreach (var key in new[] { "family", "series", "deviceType", "coating" })
+            fields[key] = new JArray(db.Rows($"SELECT DISTINCT {key} FROM Device WHERE manufacturer=$0 " +
+                $"AND active=1 AND {key} IS NOT NULL ORDER BY {key} LIMIT 100",code).Select(row => row[key]));
+        return fields;
     }
 
     public JArray Search(JObject args)
@@ -129,15 +144,18 @@ public sealed class Products
         return card;
     }
 
-    private static JToken Field(JObject card, string field) => card[field] ??
-        card["parameters"].FirstOrDefault(p => (string)p["key"] == field)?["value"];
+    private static JToken Field(JObject card, string field)
+    {
+        if (card[field] is JValue value && value.Type != JTokenType.Null) return value;
+        return card["parameters"].FirstOrDefault(p => (string)p["key"] == field && (int)p["verified"] == 1)?["value"];
+    }
 
     public string Check(string from, string to, string type)
     {
         var a = Card(from);
         var b = Card(to);
         var rule = a["links"].SingleOrDefault(r => (string)r["target"] == to && (string)r["type"] == type);
-        if (rule == null) return "unknown";
+        if (rule == null || (int)a["verified"] != 1 || (int)b["verified"] != 1) return "unknown";
         if ((int)rule["incompatible"] == 1) return "incompatible";
         var fields = JArray.Parse((string)rule["condition"] ?? "[]").Values<string>().ToArray();
         foreach (var field in fields)
@@ -148,7 +166,9 @@ public sealed class Products
             if (!JToken.DeepEquals(left,right)) return "incompatible";
         }
         if ((int)rule["verified"] == 1 && !string.IsNullOrWhiteSpace((string)rule["source"])) return "confirmed";
-        return fields.Any(f => f != "width" && f != "height") ? "calculated" : "unknown";
+        var construction = new[] { "profile","family","material","coating","connectionType","wireDiameter","perforated","series" };
+        return fields.Intersect(construction).Any() && fields.Any(f => f == "width" || f == "height")
+            ? "calculated" : "unknown";
     }
 
     public JArray Accessories(string uid)

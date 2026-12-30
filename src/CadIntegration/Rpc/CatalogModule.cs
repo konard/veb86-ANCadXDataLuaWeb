@@ -80,6 +80,7 @@ internal sealed partial class CatalogModule : IDisposable
         {
             case "CATALOG.MANUFACTURERS": return new { manufacturers = products.List(false) };
             case "CATALOG.CATALOGS": return new { catalogs = products.List(true) };
+            case "CATALOG.FILTERS": return products.Filters((string)args["manufacturer"]);
             case "CATALOG.SEARCH": return new { devices = products.Search(args) };
             case "CATALOG.PRODUCT": return products.Card(uid);
             case "CATALOG.ACCESSORIES": return new { accessories = products.Accessories(uid) };
