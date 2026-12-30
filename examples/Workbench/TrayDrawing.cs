@@ -18,8 +18,15 @@ sealed partial class SampleDrawing
         {
             var handle = (0x1A4F + Objects.Count + created.Count).ToString("X");
             created.Add(handle, p);
-            var profile = new TrayProfile(p, false);
-            var points = (from point in profile.Points
+            var profile = p.Members.Count == 0 ? new TrayProfile(p, false) : null;
+            var points = profile == null ? (from m in p.Members
+                          from end in new[] { m.Start, m.End }
+                          from u in new[] { -0.5, 0.5 }
+                          from v in new[] { -0.5, 0.5 }
+                          let center = m.Corners == null ? end + m.Y*(u*m.Width) :
+                              m.Corners[(end.Equals(m.Start) ? 0 : 2) + (u < 0 ? 0 : 1)]
+                          let q = center + m.Z*(v*m.Height)
+                          select p.World(q.X,q.Y,q.Z).Values).ToArray() : (from point in profile.Points
                           from z in new[] { profile.Start, profile.Start + profile.Depth }
                           select (p.Origin + p.U*point.x + p.V*point.y + p.Normal*z).Values).ToArray();
             var axes = Enumerable.Range(0,3);

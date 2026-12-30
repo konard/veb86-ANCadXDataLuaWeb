@@ -12,6 +12,9 @@ internal sealed partial class LuaPipelineHost
     private readonly Dictionary<string, (DateTime Modified, string Source)> scripts = new();
     public void Clear() => scripts.Clear();
 
+    public JObject Generators(string directory) =>
+        Invoke(directory, new JObject(), "generators", new JArray(), new JObject());
+
     public JObject Plan(string directory, JArray vertices, JObject options) =>
         Invoke(directory, new JObject(), "plan", vertices, options);
 
@@ -118,6 +121,7 @@ internal sealed partial class LuaPipelineHost
                     var result = new JObject();
                     foreach (var pair in table.Pairs)
                     {
+                        if (pair.Value.IsNil()) continue;
                         if (pair.Key.Type != DataType.String)
                             throw new InvalidDataException("Lua — ожидается строковый ключ.");
                         result.Add(pair.Key.String, Export(pair.Value, depth + 1));

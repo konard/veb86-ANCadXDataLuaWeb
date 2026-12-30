@@ -6,3 +6,6 @@ node_modules/
 widgets/ancad-web/vendor/
 widgets/_exports/
 web/widgets/
+
+/data/
+__pycache__/

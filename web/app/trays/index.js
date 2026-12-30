@@ -1,5 +1,6 @@
 import {request} from "../core/rpc.js";
 import "./style.css";
+import {products} from "./products.js";
 
 const parts = [
   ["straight", "Прямой", "M5 12H43 M5 24H43"],
@@ -46,14 +47,14 @@ function filter() {
     groups.get(card.type).append(new Option(card.title,card.code));
   }
   $("#tray-pick,#tray-read").prop("disabled", !series.val());
-  $("#tray-next").prop("disabled", !series.val() || !last);
+  $("#tray-next").prop("disabled", !series.val() || !last || !!last.ports[0]?.uid);
   clearPlan();
 }
 
 async function load() {
   cards = [];
   filter();
-  const {paths,activePath} = await request("catalog.list_dbs");
+  const {paths,activePath} = await request("catalog.list_dbs",{keys:true});
   database = activePath;
   $("#tray-db").empty().append(paths.map(p => new Option(p.split(/[\\/]/).pop(),p,false,p === database)));
   const root = (await request("catalog.get_tree",{database})).categories.find(c => c.code === "KNS");
@@ -103,7 +104,7 @@ async function specification() {
 }
 
 async function build(batch, append) {
-  const result = await operation("build_batch",{document:batch.document,items:batch.items});
+  const result = await operation("build_batch",{document:batch.document,planId:batch.planId,items:batch.planId?undefined:batch.items});
   clearPlan();
   all = false;
   handles = [...(append ? handles || [] : []), ...result.items.map(i => i.handle)];
@@ -112,6 +113,8 @@ async function build(batch, append) {
   $("#tray-next").prop("disabled",!last);
   $("#tray-port").empty().prop("hidden", !last || last.ports.length < 2)
     .append(last?.ports.map((_,i) => new Option(["Прямо","Влево","Вправо"][i],i)) || []);
+  $("#product-next").prop("disabled", !last?.ports[0]?.uid);
+  $("#tray-next").prop("disabled", !last || !!last.ports[0]?.uid);
   await specification();
   return "Построено · " + result.items.length + " шт";
 }
@@ -130,7 +133,7 @@ for (const [key,title,path] of parts) {
     .appendTo("#tray-parts");
 }
 $("#tray-db").on("change",action(async () => {
-  await request("catalog.select_db",{path:$("#tray-db").val()});
+  await request("catalog.select_db",{keys:true,path:$("#tray-db").val()});
   return load();
 }));
 $("#tray-type,#tray-size,#tray-coat").on("change",filter);
@@ -156,3 +159,5 @@ $("#tray-export").on("click",action(async () => {
   return "Ведомость готова";
 }));
 export const trays = action(load);
+
+products(action,operation,build,()=>last && {document:last.document,portIndex:Number($("#tray-port").val()),point:last.ports[$("#tray-port").val()]});

@@ -58,6 +58,7 @@ local function corners(spans, get, edge)
 end
 
 function plan(vertices, o)
+    if o.uid then return product_plan(o) end
     local get, items, counts = family(o.code), {}, {}
     local function emit(key, origin, x, z, length, angle)
         local choice = get(key)

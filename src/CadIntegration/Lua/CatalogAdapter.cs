@@ -10,11 +10,20 @@ namespace ANcadXDataLuaWeb;
 internal sealed partial class LuaPipelineHost
 {
     private readonly ICatalogService service;
-    public LuaPipelineHost(ICatalogService service) => this.service = service;
+    public Catalog.Products Products { get; }
+    public LuaPipelineHost(ICatalogService service, Catalog.Products products) =>
+        (this.service, Products) = (service, products);
 
     private void Bind(Script script, LuaTables tables)
     {
         var api = new Table(script);
+        api.Set("product", DynValue.NewCallback((_, args) =>
+        {
+            try { return tables.Import(Products.Card(args[0].String)); }
+            catch (ArgumentException) { return DynValue.Nil; }
+        }));
+        api.Set("compatible", DynValue.NewCallback((_, args) => DynValue.NewString(
+            Products.Check(args[0].String, args[1].String, args[2].String))));
         api.Set("get_device", DynValue.NewCallback((_, args) =>
         {
             var code = args.AsType(0, "get_device", DataType.String, false).String;

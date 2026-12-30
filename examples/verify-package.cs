@@ -82,6 +82,8 @@ try
     foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
         Check(Path.GetFileName(file).ToLowerInvariant() is not ("acmgd.dll" or "acdbmgd.dll" or "accoremgd.dll"), file);
     Require(root, "Contents/BDNEW_ZCAD_v2.sqlite");
+    foreach (var file in new[] { "system.sqlite", "manufacturers/dkc.sqlite", "equipment/equipment.sqlite" })
+        Require(root, "Contents/data/" + file);
     Require(root, "Contents/catalog/graphics/symbols/qf_1p.dxf");
     Require(root, "Contents/widgets/ancad-web/catalog-assets/symbols/qf_1p.svg");
     foreach (var file in new[] { "index.html", "app.js", "app.css", "vendor/jquery.min.js", "vendor/jstree.min.js",

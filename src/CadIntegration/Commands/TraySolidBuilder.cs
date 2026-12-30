@@ -37,19 +37,49 @@ internal static class TraySolidBuilder
         catch { body.Dispose(); throw; }
     }
 
+    private static Solid3d Assemble(TrayPart part)
+    {
+        Solid3d result = null;
+        try
+        {
+            foreach (var m in part.Members)
+            {
+                using var piece = m.Corners == null ? new Solid3d() : Extrude(new TrayProfile(m));
+                if (m.Corners != null)
+                    piece.TransformBy(Matrix3d.AlignCoordinateSystem(Point3d.Origin, Vector3d.XAxis, Vector3d.YAxis, Vector3d.ZAxis,
+                        new Point3d(m.Start.Values), new Vector3d(m.X.Values), new Vector3d(m.Y.Values), new Vector3d(m.Z.Values)));
+                else
+                {
+                    if (m.Round) piece.CreateFrustum(m.Length, m.Width/2, m.Height/2, m.Width/2);
+                    else piece.CreateBox(m.Width, m.Height, m.Length);
+                    var box = piece.GeometricExtents;
+                    var mid = box.MinPoint + (box.MaxPoint - box.MinPoint)*0.5;
+                    piece.TransformBy(Matrix3d.AlignCoordinateSystem(mid, Vector3d.XAxis, Vector3d.YAxis, Vector3d.ZAxis,
+                        new Point3d(((m.Start + m.End)*0.5).Values), new Vector3d(m.Y.Values),
+                        new Vector3d(m.Z.Values), new Vector3d(m.X.Values)));
+                }
+                if (result == null) result = (Solid3d)piece.Clone();
+                else result.BooleanOperation(BooleanOperationType.BoolUnite, piece);
+            }
+            return result;
+        }
+        catch { result?.Dispose(); throw; }
+    }
+
     public static Solid3d Create(TrayPart p)
     {
         Vector3d Vector(Axis a) => new(a.X,a.Y,a.Z);
-        var body = Extrude(new TrayProfile(p, false));
+        var body = p.Members.Count > 0 ? Assemble(p) : Extrude(new TrayProfile(p, false));
         try
         {
-            if (p.Kind != "cover" && p.Kind != "console_wall")
+            if (p.Members.Count == 0 && p.Kind != "cover" && p.Kind != "console_wall")
             {
                 using var cavity = Extrude(new TrayProfile(p, true));
                 body.BooleanOperation(BooleanOperationType.BoolSubtract, cavity);
             }
             var frame = Matrix3d.AlignCoordinateSystem(Point3d.Origin, Vector3d.XAxis, Vector3d.YAxis, Vector3d.ZAxis,
-                new Point3d(p.Origin.Values), Vector(p.U), Vector(p.V), Vector(p.Normal));
+                new Point3d(p.Origin.Values), Vector(p.Members.Count > 0 ? p.X : p.U), Vector(p.Members.Count > 0 ? p.Y : p.V),
+                Vector(p.Members.Count > 0 ? p.Z : p.Normal));
             body.TransformBy(frame);
             return body;
         }

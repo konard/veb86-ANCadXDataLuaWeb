@@ -1,6 +1,8 @@
 $ErrorActionPreference = 'Stop'
 Push-Location "$PSScriptRoot/.."
 try {
+    python experiments/check_products.py
+    if ($LASTEXITCODE) { throw "Product import checks failed" }
     python dependencies.py
     if ($LASTEXITCODE) { throw 'Dependency checkout failed' }
     npm ci --ignore-scripts

@@ -10,11 +10,11 @@ internal sealed class CatalogDb : IDisposable
     private readonly SqliteConnection connection;
     private readonly SqliteTransaction transaction;
 
-    public CatalogDb(string path, bool write = false)
+    public CatalogDb(string path, bool write = false, bool pool = false)
     {
         connection = new SqliteConnection(new SqliteConnectionStringBuilder {
             DataSource = path, Mode = write ? SqliteOpenMode.ReadWrite : SqliteOpenMode.ReadOnly,
-            ForeignKeys = true, Pooling = false, DefaultTimeout = 2
+            ForeignKeys = true, Pooling = pool, DefaultTimeout = 2
         }.ToString());
         try
         {

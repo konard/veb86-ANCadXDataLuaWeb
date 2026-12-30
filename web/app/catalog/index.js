@@ -135,11 +135,11 @@ async function load(data) {
 }
 
 export function catalog() {
-  if (!database) action(async () => load(await rpc("LIST_DBS")))();
+  if (!database) action(async () => load(await rpc("LIST_DBS",{keys:true})))();
 }
 
 $("#database").on("change", action(async () => {
-  try { await load(await rpc("SELECT_DB", {path: $("#database").val()})); }
+  try { await load(await rpc("SELECT_DB", {keys:true,path: $("#database").val()})); }
   finally { $("#database").val(database); }
 }));
 $("#query").on("change search", action(() => list()));

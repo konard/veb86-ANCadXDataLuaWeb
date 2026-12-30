@@ -19,7 +19,8 @@ public interface ICatalogService
 public static class CatalogRpc
 {
     public static readonly string[] Commands = {
-        "LIST_DBS", "SELECT_DB", "GET_TREE", "GET_DEVICES", "GET_DEVICE", "SAVE_DEVICE",
+        "MANUFACTURERS", "CATALOGS", "FILTERS", "SEARCH", "PRODUCT", "ACCESSORIES", "COMPATIBILITY",
+        "BOM", "GEOMETRY", "GENERATORS", "LIST_DBS", "SELECT_DB", "GET_TREE", "GET_DEVICES", "GET_DEVICE", "SAVE_DEVICE",
         "GET_ENUMS", "SEL_GET", "SEL_UPDATE", "SEL_EXPORT_XLSX", "MAP_TO_DWG", "WRITE_TO_DWG"
     };
 }
