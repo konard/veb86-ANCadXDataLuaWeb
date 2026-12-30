@@ -57,6 +57,10 @@ static class ProductChecks
             "documented cover");
         Check((string)(await Call("compatibility",new {uid="DKC:35262",target="DKC:35022",type="TRAY_ACCESSORY"}))["status"]=="unknown",
             "size alone is insufficient");
+        Check(!(await Call("bom",new {uid="DKC:36047"}))["bom"].Any(),"ambiguous packing table");
+        Check((await Call("bom",new {uid="DKC:38042"}))["bom"].Count()==2,"cover kit");
+        Check((await Call("search",new {manufacturer="DKC",parameters=new {wireDiameter=3.8}}))["devices"].Any(),
+            "typed parameter search");
         var origin = JObject.Parse("{origin:[0,0,0],rotationDeg:0}");
         Task<JToken> Plan(string article, JToken start=null, string form=null, string error=null, string connection=null) =>
             rpc("trays.plan",new {uid="DKC:"+article,layer="KNS",point=start??origin,@continue=start!=null,

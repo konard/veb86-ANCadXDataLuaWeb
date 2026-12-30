@@ -75,9 +75,9 @@ function product_plan(o)
     local r = o.form and o.radius or p.radius
     local tail = p.tail or 0
     if kind=="adjustable_elbow" and p.maxAngle then
-        assert(o.angle and o.angle>0 and o.angle<=p.maxAngle,"Проверьте угол")
+        assert(o.angle and o.angle>=0 and o.angle<=p.maxAngle,"Проверьте угол")
         -- Developed outer edge length determines the radius of the formed bend.
-        r=l/math.rad(o.angle)-w
+        if o.angle==0 then kind="straight" else r=l/math.rad(o.angle)-w end
     end
     local pt = o.point
     local yaw = math.rad(pt.rotationDeg or 0)
@@ -197,6 +197,9 @@ function product_plan(o)
         if vertical then reach=130+gap/2 end
         if p.deviceType=="DDS" or p.deviceType=="DDT" then reach=branchWidth/2+32.5 end
         positive(reach,"reach")
+        if wire then
+            assert((kind=="cross" and reach*4 or reach*3)<=l,"Недостаточно длины заготовки")
+        end
         local center={reach,0,0}
         local a,b=station(shift(center,X,-gap/2),X,Z),station(shift(center,X,gap/2),X,Z)
         span(station(O,X,Z),a)
@@ -244,6 +247,9 @@ function product_plan(o)
         local angle=math.rad(positive(degrees or (kind=="elbow_h45" and 45 or 90),"angle"))
         assert(angle<math.pi,"Угол отвода")
         local radius=positive(r,"radius")+(vertical and (sign>0 and h or 0) or w/2)
+        if wire then
+            assert(angle*(radius+(vertical and h or w/2))<=l,"Недостаточно длины заготовки")
+        end
         local start={tail,0,0}
         local a=station(start,X,Z)
         if tail>0 then span(station(O,X,Z),a) end

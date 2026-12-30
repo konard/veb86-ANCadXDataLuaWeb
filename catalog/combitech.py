@@ -115,11 +115,12 @@ def product(row, hdz):
                 d['bom']=kit(93,CM010610=n,CM100600=n)
         if page==24:
             d['length']=770
-        if page in (33,46) and not hdz:
+        # p. 88 repeats 36046 at B=600, so 36047 has no confirmed kit.
+        if page in (33,34,46) and not hdz and code!='36047':
             plate={50:'37301',80:'37303',100:'37305'}[h]
-            n=2 if page==33 else 3
+            n=3 if page==46 else 2
             count=n*(6 if h==50 else 10)
-            d['bom']=kit(88 if page==33 else 93,CM010610=count,CM100600=count,
+            d['bom']=kit(93 if page==46 else 88,CM010610=count,CM100600=count,
                          **{plate:2*n,'37501':n})
     if family=='L5':
         params.extend([param('rungPitch',250),param('rungWidth',37),param('rungThickness',1)])
@@ -148,6 +149,7 @@ def catalog():
         add('S5',63,code,'Перегородка SEP','divider',height=h,length=3000,thickness=0.7)
     add('S5',88,'37501','PTCE grounding plate','plate')
     add('S5',105,'CM010610','Phillips head screw M6×10','screw',width=6,height=6,length=10)
+    add('S5',105,'CM030508','Screw for electrical connection M5×8','screw',width=5,height=5,length=8)
     add('S5',105,'CM100600','Knurled nut M6','fastener')
     add('S5',40,'35262600','Telescopic expander','extension',width=100,height=50,length=600)
     add('S5',53,'37378','DDS','fitting_cover',width=100,thickness=0.8,parameters=[param('width2',50),param('shape','tee_v')])
@@ -209,26 +211,37 @@ def catalog():
              for code in ('CM050620','CM170600','CM180600','CM100600')])
 
     # Explicit columns of the H50 selection table (p. 76), in order of width.
-    for w,perforated,solid,bend,tee,cover,lid in [
-        (50,'35260','35020','36000','36120','35520','38000'),
-        (100,'35262','35022','36002','36122','35522','38002'),
-        (150,'35263','35023','36003','36123','35523','38003'),
-        (200,'35264','35024','36004','36124','35524','38004'),
-        (300,'35265','35025','36005','36125','35525','38005'),
-        (400,'35266','35026','36006','36126','35526','38006'),
-        (500,'35267','35027','36007','36127','35527','38007'),
-        (600,'35268','35028','36001','36128','35528','38008')]:
+    for w,perforated,solid,bend,tee,cover in [
+        (50,'35260','35020','36000','36120','35520'),
+        (100,'35262','35022','36002','36122','35522'),
+        (150,'35263','35023','36003','36123','35523'),
+        (200,'35264','35024','36004','36124','35524'),
+        (300,'35265','35025','36005','36125','35525'),
+        (400,'35266','35026','36006','36126','35526'),
+        (500,'35267','35027','36007','36127','35527'),
+        (600,'35268','35028','36001','36128','35528')]:
         add('S5',32,cover,'Кришка на прямий елемент','cover',width=w,length=3000,height=15,thickness=0.6)
-        add('S5',33,lid,'Cover CPO 90°','fitting_cover',width=w,radius=100,thickness=0.8,
-            parameters=[param('shape','elbow_h90'),param('tail',30)])
         for tray in (perforated,solid):
             links=devices[tray]['compatibility']
             links.append(link(cover,'TRAY_COVER','S5',76,'width'))
             for fitting in (bend,tee):
                 if devices[fitting]['width']==w:
                     links.append(link(fitting,'TRAY_CONNECTOR','S5',76,'width','height','coating','profile'))
-        if devices[bend]['width']==w:
-            devices[bend]['compatibility'].append(link(lid,'FITTING_COVER','S5',76,'width'))
+    # Pair only the catalogued shapes and finishes. The B600 entry for
+    # the two CPO covers is absent from the packing list on p. 88.
+    for page,shape,radius,tail,codes in [
+        (33,'elbow_h90',100,30,'38000 38001 38002 38003 38004 38005 38006 38007 38008'),
+        (34,'elbow_h45',150,0,'38020 38021 38022 38023 38024 38025 38026 38027 38028'),
+        (46,'tee_h',100,30,'38040 38041 38042 38043 38044 38045 38046 38047 38048')]:
+        for w,code in zip((50,80,100,150,200,300,400,500,600),codes.split()):
+            bom=kit(94,CM030508=6,**{'37501':3}) if page==46 else (
+                kit(88,CM030508=4,**{'37501':2}) if w<600 else [])
+            add('S5',page,code,'Cover '+sheet[page][0],'fitting_cover',width=w,radius=radius,thickness=0.8,
+                coating='Сендзимир',parameters=[param('shape',shape),param('tail',tail)],bom=bom)
+            for fitting in devices.values():
+                if (fitting['family']=='S5' and fitting.get('generator')==shape and fitting.get('width')==w
+                        and fitting.get('coating')=='Сендзимир'):
+                    fitting['compatibility'].append(link(code,'FITTING_COVER','S5',page,'width','coating'))
     for d in devices.values():
         if d.get('generator')=='straight' and d['family'] in ('L5','F5') and d.get('coating')!='HDZ':
             width=d['width']
