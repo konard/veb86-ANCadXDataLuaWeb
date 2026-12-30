@@ -34,10 +34,10 @@ function preview(item) {
     const side=[v*z-w*y,w*x-u*z,u*y-v*x];
     const half=side.map(n=>n*m.w/(2*Math.hypot(...side)));
     const points=[];
-    for (const axis of [m.a,m.b])
-      for (const sign of [-1,1])
-        for (const top of [-1,1])
-          points.push(axis.map((n,i)=>n+sign*half[i]+top*m.h*m.up[i]/2));
+    const corners=m.corners || [m.a,m.b].flatMap(axis=>[-1,1].map(sign=>axis.map((n,i)=>n+sign*half[i])));
+    for (const axis of corners)
+      for (const top of [-1,1])
+        points.push(axis.map((n,i)=>n+top*m.h*m.up[i]/2));
     for (const [idx,indices] of [[0,1,3,2],[4,5,7,6],[0,1,5,4],[2,3,7,6],[1,3,7,5],[0,2,6,4]].entries()) {
       const corners=indices.map(i=>points[i]);
       faces.push({points:corners.map(project),depth:corners.flat().reduce((a,b)=>a+b,0),
@@ -89,7 +89,6 @@ export function products(action, operation, build, endpoint) {
     for (const rating of d.ratings || [])
       for (const key of ["current","voltage","poles","breakingCapacity","tripCurve","mounting"])
         if (rating[key]!=null) list.append($("<dt>").text(key),$("<dd>").text(rating[key]).toggleClass("unverified",!rating.verified));
-    if (d.generator) details.append('<p class="unverified">Расчётная схема · геометрия не проверена производителем</p>');
     for (const g of d.geometry) details.append(link(g.filePath,"Модель "+g.format+(g.verified?"":" · не проверено")+" ↗"));
     for (const [title,lines] of [["Аксессуары",accessories],["Комплектность",d.bom]]) {
       details.append($("<h4>").text(title));

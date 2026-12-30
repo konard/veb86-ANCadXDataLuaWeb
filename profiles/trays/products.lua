@@ -98,16 +98,26 @@ function product_plan(o)
         assert(#members<2048,"Слишком много элементов")
         members[#members+1]={a=a,b=b,w=width,h=height,up=up,round=round or false}
     end
+    -- Corner order matches the preview. The CAD profile walks 1,2,4,3.
+    local function panel(a,b,width,height,up,corners)
+        beam(a,b,width,height,up)
+        members[#members].corners=corners
+    end
     -- A station is a transverse section on the centre line, in local millimetres.
     local function station(pos,dir,up,width,height)
         local side=cross(up,dir)
-        return {pos=pos,dir=dir,up=up,w=width or w,h=height or h,
+        return {pos=pos,dir=dir,up=up,side=side,w=width or w,h=height or h,
             at=function(u,v) return shift(shift(pos,side,u),up,v) end}
     end
     local function span(a,b,opening)
         local width,height=(a.w+b.w)/2,(a.h+b.h)/2
+        local flat=dot(a.up,b.up)>0.999999
+        local function floorPanel()
+            local corners=flat and {a.at(-a.w/2,t/2),a.at(a.w/2,t/2),b.at(-b.w/2,t/2),b.at(b.w/2,t/2)} or nil
+            panel(a.at(0,t/2),b.at(0,t/2),width,t,a.up,corners)
+        end
         if cover then
-            beam(a.at(0,t/2),b.at(0,t/2),width,t,a.up)
+            floorPanel()
             return
         end
         for _,sign in ipairs({-1,1}) do
@@ -119,6 +129,12 @@ function product_plan(o)
                     beam(a.at(u,level),b.at(v,level),t,t,a.up,true)
                 end
                 beam(a.at(u,h-t/2),b.at(v,h-t/2),t,t,a.up,true)
+            elseif flat and a.h==b.h then
+                panel(a.at(u,a.h/2),b.at(v,b.h/2),t,height,a.up,
+                    {a.at(u-t/2,a.h/2),a.at(u+t/2,a.h/2),b.at(v-t/2,b.h/2),b.at(v+t/2,b.h/2)})
+            elseif dot(a.side,b.side)>0.999999 then
+                panel(a.at(u,a.h/2),b.at(v,b.h/2),height,t,a.side,
+                    {a.at(u,a.h),a.at(u,0),b.at(v,b.h),b.at(v,0)})
             else
                 beam(a.at(u,a.h/2),b.at(v,b.h/2),t,height,a.up)
             end
@@ -128,7 +144,7 @@ function product_plan(o)
                 beam(a.at(u,t/2),b.at(u,t/2),t,t,a.up,true)
             end
         elseif not ladder and opening~="tee_v" then
-            beam(a.at(0,t/2),b.at(0,t/2),width,t,a.up)
+            floorPanel()
         end
     end
     local function rung(a)

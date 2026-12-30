@@ -31,6 +31,7 @@ internal sealed class TrayPart
         public readonly Axis Start, End, X, Y, Z;
         public readonly double Width, Height, Length;
         public readonly bool Round;
+        public readonly Axis[] Corners;
 
         public Member(JToken member)
         {
@@ -48,6 +49,12 @@ internal sealed class TrayPart
             if (scale < 1e-6) throw new ArgumentException("Ось детали");
             Y = side*(1/scale);
             Z = X.Cross(Y);
+            if (member["corners"] is JArray corners)
+            {
+                Corners = corners.Select(Vector).ToArray();
+                if (Corners.Length != 4 || Corners.Any(c => Math.Abs((c+Start*(-1)).Dot(Z)) > 1e-6))
+                    throw new ArgumentException("Контур панели");
+            }
         }
     }
 

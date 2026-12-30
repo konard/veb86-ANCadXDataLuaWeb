@@ -58,6 +58,9 @@ static class ProductChecks
         var port=straight["items"][0]["ports"][1];
         await Plan("35264",port,error:"порт");
         var fitting=await Plan("36002",port);
+        var floors=fitting["items"][0]["members"].Where(m=>(double)m["w"]==100).ToArray();
+        for (int i=1;i<floors.Length;i++)
+            Check(JToken.DeepEquals(floors[i-1]["corners"][3],floors[i]["corners"][1]),"continuous outer edge");
         var batch=await rpc("trays.build_batch",fitting,null);
         var report=await rpc("SYNC_FROM_DWG",new {profile="trays",handles=new[]{(string)batch["items"][0]["handle"]}},null);
         var rows=report["ui"]["tables"][0]["rows"];

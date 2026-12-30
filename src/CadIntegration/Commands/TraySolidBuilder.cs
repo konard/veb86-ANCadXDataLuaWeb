@@ -44,14 +44,20 @@ internal static class TraySolidBuilder
         {
             foreach (var m in part.Members)
             {
-                using var piece = new Solid3d();
-                if (m.Round) piece.CreateFrustum(m.Length, m.Width/2, m.Height/2, m.Width/2);
-                else piece.CreateBox(m.Width, m.Height, m.Length);
-                var box = piece.GeometricExtents;
-                var mid = box.MinPoint + (box.MaxPoint - box.MinPoint)*0.5;
-                piece.TransformBy(Matrix3d.AlignCoordinateSystem(mid, Vector3d.XAxis, Vector3d.YAxis, Vector3d.ZAxis,
-                    new Point3d(((m.Start + m.End)*0.5).Values), new Vector3d(m.Y.Values),
-                    new Vector3d(m.Z.Values), new Vector3d(m.X.Values)));
+                using var piece = m.Corners == null ? new Solid3d() : Extrude(new TrayProfile(m));
+                if (m.Corners != null)
+                    piece.TransformBy(Matrix3d.AlignCoordinateSystem(Point3d.Origin, Vector3d.XAxis, Vector3d.YAxis, Vector3d.ZAxis,
+                        new Point3d(m.Start.Values), new Vector3d(m.X.Values), new Vector3d(m.Y.Values), new Vector3d(m.Z.Values)));
+                else
+                {
+                    if (m.Round) piece.CreateFrustum(m.Length, m.Width/2, m.Height/2, m.Width/2);
+                    else piece.CreateBox(m.Width, m.Height, m.Length);
+                    var box = piece.GeometricExtents;
+                    var mid = box.MinPoint + (box.MaxPoint - box.MinPoint)*0.5;
+                    piece.TransformBy(Matrix3d.AlignCoordinateSystem(mid, Vector3d.XAxis, Vector3d.YAxis, Vector3d.ZAxis,
+                        new Point3d(((m.Start + m.End)*0.5).Values), new Vector3d(m.Y.Values),
+                        new Vector3d(m.Z.Values), new Vector3d(m.X.Values)));
+                }
                 if (result == null) result = (Solid3d)piece.Clone();
                 else result.BooleanOperation(BooleanOperationType.BoolUnite, piece);
             }

@@ -23,7 +23,9 @@ sealed partial class SampleDrawing
                           from end in new[] { m.Start, m.End }
                           from u in new[] { -0.5, 0.5 }
                           from v in new[] { -0.5, 0.5 }
-                          let q = end + m.Y*(u*m.Width) + m.Z*(v*m.Height)
+                          let center = m.Corners == null ? end + m.Y*(u*m.Width) :
+                              m.Corners[(end.Equals(m.Start) ? 0 : 2) + (u < 0 ? 0 : 1)]
+                          let q = center + m.Z*(v*m.Height)
                           select p.World(q.X,q.Y,q.Z).Values).ToArray() : (from point in profile.Points
                           from z in new[] { profile.Start, profile.Start + profile.Depth }
                           select (p.Origin + p.U*point.x + p.V*point.y + p.Normal*z).Values).ToArray();

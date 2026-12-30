@@ -9,6 +9,17 @@ internal sealed class TrayProfile
 {
     public readonly List<(double x, double y, double bulge)> Points = new();
     public readonly double Start, Depth;
+    public TrayProfile(TrayPart.Member panel)
+    {
+        Start = -panel.Height/2;
+        Depth = panel.Height;
+        foreach (int i in new[] { 0, 1, 3, 2 })
+        {
+            var offset = panel.Corners[i] + panel.Start*(-1);
+            Points.Add((offset.Dot(panel.X), offset.Dot(panel.Y), 0));
+        }
+    }
+
     public TrayProfile(TrayPart p, bool cut)
     {
         double t = cut ? p.Wall : 0, b = p.W/2-t, reach = p.R+p.W/2;
