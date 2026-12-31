@@ -117,6 +117,19 @@ public sealed class Products
             foreach (var field in new[] { "voltage","current","poles","breakingCapacity","tripCurve","mounting" })
                 if (ratings[field] is JValue v)
                     where.Add($"id IN (SELECT device FROM ElectricalRatings WHERE {field}={Bind(v.Value)})");
+        // Build the tree from all matches, before paging individual branches.
+        var levels = new[] { "family", "category", "deviceType" };
+        if ((bool?)args["groups"] == true)
+        {
+            var columns = string.Join(",", levels);
+            return JArray.FromObject(db.Rows($"SELECT {columns}, COUNT(*) AS total FROM Device WHERE " +
+                string.Join(" AND ", where) + $" GROUP BY {columns} ORDER BY family, category='Лотки' DESC, category, deviceType",
+                values.ToArray()));
+        }
+        if (args["branch"] is JObject branch)
+            foreach (var field in levels)
+                if (branch[field] is JValue value)
+                    where.Add(field + (value.Type == JTokenType.Null ? " IS NULL" : "=" + Bind(value.Value)));
         int limit = Math.Min(100, Math.Max(1, (int?)args["limit"] ?? 25));
         int offset = Math.Max(0, (int?)args["offset"] ?? 0);
         return JArray.FromObject(db.Rows("SELECT *,manufacturer||':'||article AS uid FROM Device WHERE " +
@@ -191,7 +204,9 @@ public sealed class Products
             {
                 var target = (string)link["target"];
                 link["status"] = Check(uid, target, (string)link["type"]);
-                link["name"] = Card(target)["name"];
+                var card = Card(target);
+                foreach (var field in new[] { "name", "generator", "verified", "active", "image" })
+                    link[field] = card[field];
             }
             catch (ArgumentException) { link["status"] = "unknown"; }
         }

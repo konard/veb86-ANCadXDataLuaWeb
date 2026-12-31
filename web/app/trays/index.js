@@ -2,17 +2,6 @@ import {request} from "../core/rpc.js";
 import "./style.css";
 import {products} from "./products.js";
 
-const parts = [
-  ["straight", "Прямой", "M5 12H43 M5 24H43"],
-  ["elbow_h", "Отвод 90°", "M6 32V23Q6 4 25 4H41 M18 32V23Q18 16 25 16H41"],
-  ["elbow_h45", "Отвод 45°", "M4 19H18L34 3 M4 31H23L42 12"],
-  ["elbow_v_up", "Подъём", "M4 28H20Q34 28 34 14V4 M26 12L34 4L42 12"],
-  ["elbow_v_down", "Спуск", "M4 8H20Q34 8 34 22V32 M26 24L34 32L42 24"],
-  ["tee_h", "Тройник DPT", "M4 10H18V2 M30 2V10H44 M4 24H44"],
-  ["cross", "Крестовина", "M4 12H18V2 M30 2V12H44 M4 24H18V34 M30 34V24H44"],
-  ["console_wall", "Консоль", "M6 3V33 M6 10H44 M6 30L36 10"],
-  ["cover", "Крышка", "M4 24L18 8H44L30 24Z M4 24V29 M30 24V29"]
-];
 let database, cards, preview, last, report, grid, busy, handles, all;
 
 function action(fn) {
@@ -46,8 +35,7 @@ function filter() {
     if (!groups.has(card.type)) groups.set(card.type, $("<optgroup>").attr("label",card.type).appendTo(series));
     groups.get(card.type).append(new Option(card.title,card.code));
   }
-  $("#tray-pick,#tray-read").prop("disabled", !series.val());
-  $("#tray-next").prop("disabled", !series.val() || !last || !!last.ports[0]?.uid);
+  $("#tray-read").prop("disabled", !series.val());
   clearPlan();
 }
 
@@ -110,36 +98,19 @@ async function build(batch, append) {
   handles = [...(append ? handles || [] : []), ...result.items.map(i => i.handle)];
   const end = result.items.filter(i => i.ports.length).at(-1);
   if (end || !append) last = end && {document:result.document,ports:end.ports};
-  $("#tray-next").prop("disabled",!last);
   $("#tray-port").empty().prop("hidden", !last || last.ports.length < 2)
     .append(last?.ports.map((_,i) => new Option(["Прямо","Влево","Вправо"][i],i)) || []);
   $("#product-next").prop("disabled", !last?.ports[0]?.uid);
-  $("#tray-next").prop("disabled", !last || !!last.ports[0]?.uid);
   await specification();
   return "Построено · " + result.items.length + " шт";
 }
 
-async function insert(next) {
-  $("#tray-message").text(next ? "Продолжение…" : "Укажите точку и направление в AutoCAD");
-  const start = next ? {document:last.document,point:last.ports[$("#tray-port").val()]} : await operation("pick_point",{});
-  const part = $("#tray-parts [aria-pressed=true]").data("part");
-  return build(await plan({...start,part,continue:next}),next);
-}
-
-for (const [key,title,path] of parts) {
-  $("<button>").attr("aria-pressed",key==="straight").data("part",key)
-    .append('<svg viewBox="0 0 48 36"><path d="'+path+'"/></svg>', title)
-    .on("click",function () { $(this).attr("aria-pressed",true).siblings().attr("aria-pressed",false); })
-    .appendTo("#tray-parts");
-}
 $("#tray-db").on("change",action(async () => {
   await request("catalog.select_db",{keys:true,path:$("#tray-db").val()});
   return load();
 }));
 $("#tray-type,#tray-size,#tray-coat").on("change",filter);
-$("#tray-options").on("input change",clearPlan);
-$("#tray-pick").on("click",action(() => insert(false)));
-$("#tray-next").on("click",action(() => insert(true)));
+$("#tray-options,#tray-layer").on("input change",clearPlan);
 $("#tray-read").on("click",action(async () => {
   clearPlan();
   preview = await plan();
@@ -158,6 +129,18 @@ $("#tray-export").on("click",action(async () => {
   $("<a>").attr({download:"",href:result.downloadUrl})[0].click();
   return "Ведомость готова";
 }));
-export const trays = action(load);
+const openCatalog = products(action,operation,build,()=>last && {document:last.document,portIndex:Number($("#tray-port").val()),point:last.ports[$("#tray-port").val()]});
 
-products(action,operation,build,()=>last && {document:last.document,portIndex:Number($("#tray-port").val()),point:last.ports[$("#tray-port").val()]});
+export const trays = action(async () => {
+  grid?.redraw(true);
+  if ($("#product-panel").prop("hidden")) return load();
+  if (!$("#product-results").children().length) await openCatalog();
+});
+
+$("#product-toggle,#route-toggle").on("click",function () {
+  const route = this.id === "route-toggle";
+  $(this).attr("aria-pressed",true).siblings().attr("aria-pressed",false);
+  $("#product-panel").prop("hidden",route);
+  $("#route-panel").prop("hidden",!route);
+  trays();
+});

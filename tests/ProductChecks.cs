@@ -81,6 +81,13 @@ static class ProductChecks
         var list = await Call("catalogs",new {});
         Check(list["catalogs"].Count() >= 2 && !list.ToString().Contains(".sqlite"), "registry without paths");
         Check((await Call("filters",new {manufacturer="DKC"}))["family"].Count()==3,"families from database");
+        var groups = (await Call("search",new {manufacturer="DKC",groups=true,family="S5",generator="straight"}))["devices"];
+        var treeBranch = groups.First(g => (int)g["total"] > 20);
+        var page = (await Call("search",new {manufacturer="DKC",branch=treeBranch,offset=20,generator="straight"}))["devices"];
+        Check(page.Any() && page.All(d => (string)d["family"]=="S5" && (string)d["deviceType"]==(string)treeBranch["deviceType"]),
+            "tree branch across search pages");
+        var elbow = (await Call("accessories",new {uid="DKC:35262"}))["accessories"].First(a => (string)a["target"]=="DKC:36002");
+        Check((string)elbow["generator"]=="elbow_h90" && (string)elbow["name"]!=null,"accessory caption");
         var search = await Call("search",new { manufacturer="DKC",family="S5",width=100,height=50,limit=2 });
         Check(search["devices"].Count()==2 && search["devices"].All(d => (int)d["width"]==100),"filter and limit");
         Check(!(await Call("search",new {manufacturer="EQUIPMENT"}))["devices"].Any(),"separate equipment file");
@@ -98,6 +105,11 @@ static class ProductChecks
         Task<JToken> Plan(string article, JToken start=null, string form=null, string error=null, string connection=null) =>
             rpc("trays.plan",new {uid="DKC:"+article,layer="KNS",point=start??origin,@continue=start!=null,
                 connection,inlet=400,mountHeight=50,angle=45,radius=150,cut=form=="trim"?(int?)500:null,form},error);
+        await Plan("FC15010",error:"Начните переход");
+        var pending = await Plan("35262");
+        var tooltip = await rpc("trays.plan",new {uid="DKC:FC15010",layer="KNS",point=origin,previewOnly=true},null);
+        Check(tooltip["planId"]==null && tooltip["items"][0]["members"].Any(),"preview without build token");
+        await rpc("trays.build_batch",pending,null);
         await Plan("LX8304K",error:"не проверены");
         foreach (var (article,count) in new[] { ("35262",2), ("36002",2), ("36122",3), ("36182",4),
             ("36308",2), ("37519",3), ("36014",2), ("LL5020",2), ("LT5302",3), ("LX5302",4), ("LE5002",2) })

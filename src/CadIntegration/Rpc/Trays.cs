@@ -36,7 +36,7 @@ internal sealed partial class CatalogModule
             var vertices = args["part"] == null && args["uid"] == null ? drawing.PathVertices() : new JArray();
             var plan = lua.Plan(Path.Combine(profiles, "trays"), vertices, args);
             plan["document"] = session.Id;
-            if (args["uid"] != null)
+            if (args["uid"] != null && (bool?)args["previewOnly"] != true)
             {
                 session.Plan = (JArray)plan["items"].DeepClone();
                 session.PlanId = Guid.NewGuid().ToString("N");

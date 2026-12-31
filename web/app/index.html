@@ -65,31 +65,36 @@
   <main id="designer" hidden></main>
   <main id="trays" hidden>
     <div class="controls">
-      <button id="product-toggle" aria-expanded="false" aria-controls="product-panel">Каталоги изделий</button>
-      <label>База <select id="tray-db"></select></label>
+      <div class="scope">
+        <button id="product-toggle" aria-pressed="true" aria-controls="product-panel">Каталог изделий</button>
+        <button id="route-toggle" aria-pressed="false" aria-controls="route-panel">По полилинии</button>
+      </div>
+      <label>Слой<input id="tray-layer" value="ЭО_Лотки_3D" required></label>
       <span id="tray-message" role="status"></span>
     </div>
-    <section class="card" id="product-panel" hidden>
+    <section class="card" id="product-panel">
       <form id="product-search">
         <label>Каталог<select name="manufacturer" id="manufacturer"></select></label>
-        <label>Семейство<input name="family"></label>
-        <label>Серия<input name="series"></label>
-        <label>Тип изделия<input name="deviceType"></label>
-        <label>Генератор<select name="generator" id="product-generator"></select></label>
-        <label>Ширина, мм<input name="width" type="number" min="0" step="any"></label>
-        <label>Высота, мм<input name="height" type="number" min="0" step="any"></label>
-        <label>Покрытие<input name="coating"></label>
-        <label hidden>Ток, А<input name="current" type="number" step="any"></label>
-        <label hidden>Напряжение, В<input name="voltage" type="number" step="any"></label>
-        <label hidden>Полюсы<input name="poles" type="number"></label>
-        <label>Артикул или название<input name="search"></label>
+        <label>Артикул или название<input type="search" name="search" placeholder="Например, 35262"></label>
         <button class="tray-primary">Найти</button>
+        <details id="product-filters">
+          <summary>Фильтры</summary>
+          <div>
+            <label>Семейство<input name="family"></label>
+            <label>Серия<input name="series"></label>
+            <label>Тип изделия<input name="deviceType"></label>
+            <label>Генератор<select name="generator" id="product-generator"></select></label>
+            <label>Ширина, мм<input name="width" type="number" min="0" step="any"></label>
+            <label>Высота, мм<input name="height" type="number" min="0" step="any"></label>
+            <label>Покрытие<input name="coating"></label>
+            <label hidden>Ток, А<input name="current" type="number" step="any"></label>
+            <label hidden>Напряжение, В<input name="voltage" type="number" step="any"></label>
+            <label hidden>Полюсы<input name="poles" type="number"></label>
+          </div>
+        </details>
       </form>
       <div class="product-columns">
-        <div>
-          <select id="product-results" size="10" aria-label="Изделия"></select>
-          <div class="tray-actions"><button id="product-prev">Назад</button><span id="product-range"></span><button id="product-more">Далее</button></div>
-        </div>
+        <div id="product-results" aria-label="Дерево изделий"></div>
         <div id="product-detail"></div>
         <div id="product-tools" hidden>
           <strong class="unverified">Расчётная модель · геометрия не проверена</strong>
@@ -112,14 +117,17 @@
           <div class="tray-actions">
             <button id="product-preview">Схема</button>
             <button class="tray-primary" id="product-pick">Добавить в DWG</button>
+            <select id="tray-port" aria-label="Выходной порт" hidden></select>
             <button id="product-next" disabled>Продолжить</button>
           </div>
         </div>
       </div>
     </section>
-    <div class="tray-layout">
+    <div id="product-hint" role="tooltip" hidden></div>
+    <div class="tray-layout" id="route-panel" hidden>
       <section class="card" id="tray-options">
-        <h2>Система КНС</h2>
+        <h2>Параметры полилинии</h2>
+        <label>База <select id="tray-db"></select></label>
         <label>Тип лотка<select id="tray-type"></select></label>
         <label>Размер, мм<select id="tray-size"></select></label>
         <label>Покрытие<select id="tray-coat"></select></label>
@@ -127,18 +135,8 @@
         <label>Отступ от стены, мм<input id="tray-offset" type="number" min="0" value="50"></label>
         <label>Шаг консолей, мм<input id="tray-step" type="number" min="1" value="1500"></label>
         <label>Ориентация<select id="tray-edge"><option value="0">Горизонтально</option><option value="1">На ребро по стене</option></select></label>
-        <label>Слой<input id="tray-layer" value="ЭО_Лотки_3D" required></label>
       </section>
       <div class="tray-tools">
-        <section class="card">
-          <h2>Штучная вставка</h2>
-          <div id="tray-parts"></div>
-          <div class="tray-actions">
-            <button id="tray-pick" class="tray-primary">Указать точку в DWG</button>
-            <button id="tray-next" disabled>Продолжить от последнего стыка</button>
-            <select id="tray-port" aria-label="Выходной порт" hidden></select>
-          </div>
-        </section>
         <section class="card">
           <h2>Построение по линии</h2>
           <div class="tray-actions">
