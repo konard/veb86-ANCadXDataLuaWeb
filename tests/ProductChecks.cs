@@ -82,9 +82,9 @@ static class ProductChecks
         Check(list["catalogs"].Count() >= 2 && !list.ToString().Contains(".sqlite"), "registry without paths");
         Check((await Call("filters",new {manufacturer="DKC"}))["family"].Count()==3,"families from database");
         var groups = (await Call("search",new {manufacturer="DKC",groups=true,family="S5",generator="straight"}))["devices"];
-        var branch = groups.First(g => (int)g["total"] > 20);
-        var page = (await Call("search",new {manufacturer="DKC",branch,offset=20,generator="straight"}))["devices"];
-        Check(page.Any() && page.All(d => (string)d["family"]=="S5" && (string)d["deviceType"]==(string)branch["deviceType"]),
+        var treeBranch = groups.First(g => (int)g["total"] > 20);
+        var page = (await Call("search",new {manufacturer="DKC",branch=treeBranch,offset=20,generator="straight"}))["devices"];
+        Check(page.Any() && page.All(d => (string)d["family"]=="S5" && (string)d["deviceType"]==(string)treeBranch["deviceType"]),
             "tree branch across search pages");
         var elbow = (await Call("accessories",new {uid="DKC:35262"}))["accessories"].First(a => (string)a["target"]=="DKC:36002");
         Check((string)elbow["generator"]=="elbow_h90" && (string)elbow["name"]!=null,"accessory caption");
