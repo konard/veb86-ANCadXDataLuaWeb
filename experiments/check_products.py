@@ -19,6 +19,12 @@ with tempfile.TemporaryDirectory() as temp:
     root = Path(temp)
     register(root, catalog())
     dkc = root / 'manufacturers/dkc.sqlite'
+    for table in ('Device', 'DeviceParameters', 'DeviceGeometry', 'DeviceCompatibility',
+                  'DeviceBOM', 'JointConsumption', 'FormConsumption'):
+        assert rows(dkc, f'SELECT DISTINCT source FROM {table}') == [('https://www.dkc.ru/ru/',)], table
+    assert not rows(dkc, """SELECT article FROM Device WHERE name IS NULL OR name NOT GLOB '*[А-Яа-яЁё]*'
+        OR description IS NULL OR description=''""")
+    assert rows(dkc, "SELECT name FROM Device WHERE article='35262'")[0][0].startswith('Перфорированный лоток')
     for clause, index in [
         ("manufacturer='DKC' AND article='36014'", 'manufacturer=? AND article=?'),
         ("series='S5' AND deviceType='DPT'", 'series_type'),
