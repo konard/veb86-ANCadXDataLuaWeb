@@ -33,6 +33,19 @@ async page => {
   if (await page.isVisible("#product-tools")) throw Error("unchecked product");
   if (!(await page.innerText("#product-detail")).includes("не проверено × не проверено")) throw Error("unknown dimensions");
   await search("35262");
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
+      writeText:async url=>window.copied=url
+    }});
+  });
+  const links=page.locator("#product-detail a");
+  if (await links.count()<3) throw Error("missing supplier links");
+  for (const link of [links.first(),page.locator(".related a").first(),links.last()]) {
+    await page.evaluate(()=>window.copied=null);
+    await link.locator("..").getByRole("button",{name:"Скопировать ссылку"}).click();
+    if (await page.evaluate(()=>window.copied)!==await link.getAttribute("href")) throw Error("copy link");
+  }
+  await page.evaluate(()=>delete navigator.clipboard);
   const elbow=page.locator(".accessory").filter({hasText:"DKC:36002"});
   if (!(await elbow.innerText()).includes("90°")) throw Error("missing description");
   await elbow.hover();

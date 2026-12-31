@@ -8,10 +8,28 @@ const states = {confirmed:"Подтверждено", calculated:"По расч�
 
 function link(url, label) {
   if (!/^https:\/\//i.test(url)) return "";
-  return $("<a>").attr({href:url,target:"_blank",rel:"noopener noreferrer"}).text(label);
+  const anchor=$("<a>").attr({href:url,target:"_blank",rel:"noopener noreferrer"}).text(label);
+  const title="Скопировать ссылку";
+  const copy=$("<button type='button'>").attr({title,"aria-label":title}).text("⧉");
+  const status=$("<span role='status'>");
+  let reset;
+  copy.on("click",async () => {
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(anchor[0].href);
+      status.text("Скопировано");
+    } catch {
+      window.prompt("Скопируйте ссылку вручную",anchor[0].href);
+    }
+    reset=setTimeout(()=>status.empty(),2000);
+  });
+  return $("<span class='product-link'>").append(anchor,copy,status);
 }
 
 const labels = {
+  sheet:"Листовой",ladder:"Лестничный",wire:"Проволочный","sheet ladder":"Листовой, лестничный",
+  "male-female":"Папа-мама",arm:"Плечо",bore:"Диаметр отверстия",squareHole:"Сторона квадратного отверстия",
+  sideLength:"Длина боковины",inletProfiles:"Входные профили",
   bodyWidth:"Ширина вставки",bodyHeight:"Высота вставки",reduction:"Сужение",shape:"Форма",straight:"Прямой лоток",cover:"Крышка",divider:"Перегородка",connector:"Соединитель",plate:"Пластина",
   extension:"Расширитель",end_cap:"Заглушка",elbow_h45:"Горизонтальный 45°",elbow_h90:"Горизонтальный 90°",
   elbow_v_inner:"Внутренний",elbow_v_outer:"Внешний",elbow_v_up:"Подъём",elbow_v_down:"Спуск",
@@ -89,7 +107,7 @@ export function products(action, operation, build, endpoint) {
     for (const key of ["angle","radius","thickness","perforated"])
       if (d[key]!=null) list.append($("<dt>").text(labels[key]),$("<dd>").text(key==="perforated"?(d[key]?"Да":"Нет"):d[key]));
     for (const p of d.parameters)
-      list.append($("<dt>").text(labels[p.key] || p.key),$("<dd>").text(p.value+" "+p.unit+(p.verified?"":" · не проверено")).toggleClass("unverified",!p.verified));
+      list.append($("<dt>").text(labels[p.key] || p.key),$("<dd>").text((labels[p.value] || p.value)+" "+p.unit+(p.verified?"":" · не проверено")).toggleClass("unverified",!p.verified));
     for (const rating of d.ratings || [])
       for (const key of ["current","voltage","poles","breakingCapacity","tripCurve","mounting"])
         if (rating[key]!=null) list.append($("<dt>").text(key),$("<dd>").text(rating[key]+(rating.verified?"":" · Не проверено")).toggleClass("unverified",!rating.verified));
@@ -119,11 +137,11 @@ export function products(action, operation, build, endpoint) {
     $("#product-wall").val("").closest("label").prop("hidden",d.generator!=="extension" || !!d.thickness);
     const modes=[...new Set(d.joints.filter(r=>r.verified).map(r=>r.connection))];
     $("#product-connection").empty().append(new Option("По карточке",""),
-      ...modes.map(m=>new Option(m,m))).closest("label").prop("hidden",!modes.length);
+      ...modes.map(m=>new Option(labels[m] || m,m))).closest("label").prop("hidden",!modes.length);
     if (d.joints.length) {
       details.append("<h4>Расход на стык одинаковых секций</h4>");
       for (const r of d.joints)
-        $("<div>").text(r.connection+" · "+r.quantity+" × "+r.component+(r.verified?" ":" · Не проверено "))
+        $("<div>").text((labels[r.connection] || r.connection)+" · "+r.quantity+" × "+r.component+(r.verified?" ":" · Не проверено "))
           .toggleClass("unverified",!r.verified).append(link(r.source,"↗")).appendTo(details);
     }
     if (d.forming.length) details.append("<h4>Расход при формировании</h4>");

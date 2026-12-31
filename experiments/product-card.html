@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="/web/app/app.css">
+<link rel="stylesheet" href="/web/app/trays/style.css">
+<script src="/node_modules/jquery/dist/jquery.min.js"></script>
+<main id="trays"><section class="card" id="product-panel">
+<select id="manufacturer"></select><form id="product-search"></form>
+<div style="display:grid;grid-template-columns:32% 1fr;gap:20px;margin-top:15px">
+<div id="product-results"></div><div id="product-detail"></div></div></section></main>
+<script type="module">
+import {products} from "/web/app/trays/products.js";
+const [tray,elbow]=await (await fetch("./card.json")).json();
+const replies={catalogs:{catalogs:[{code:"DKC",name:"ДКС",version:"13"}]},
+ generators:{linear:[],fittings:[],mounting:[]},filters:{},search:{devices:[{...tray,total:1}]},
+ product:tray,accessories:{accessories:[{...elbow,target:elbow.uid,status:"confirmed"}]}};
+window.fetch=async (_,opts)=>Response.json({status:"ok",result:replies[JSON.parse(opts.body).command.split(".")[1]]});
+await products(fn=>fn,null,null,()=>null)();
+</script>
