@@ -14,8 +14,8 @@ function controls() {
   $("#write").prop("disabled", busy || !pending);
   $("#save").prop("disabled", busy || !view);
   $("#export").prop("disabled", busy || !view?.sheet);
-  $("#profile, #sync, .scope button").prop("disabled", busy || !$("#profile").val());
-  $(".scope button").each(function () { $(this).attr("aria-pressed", this.dataset.scope === scope); });
+  $("#profile, #sync, button[data-scope]").prop("disabled", busy || !$("#profile").val());
+  $("button[data-scope]").each(function () { $(this).attr("aria-pressed", this.dataset.scope === scope); });
   $("#grid, #tree, #tabs").toggleClass("busy", busy);
 }
 
@@ -121,7 +121,7 @@ function render() {
 }
 
 $("#search").on("input", function () { $("#tree").jstree(true)?.search(this.value); });
-$(".scope button").on("click", function () { scope = this.dataset.scope; controls(); });
+$("button[data-scope]").on("click", function () { scope = this.dataset.scope; controls(); });
 $("#profile").on("change", function () {
   const custom = this.selectedOptions[0]?.dataset.widget === "true";
   $("#custom").prop("hidden", !custom).attr("href", "profiles/" + this.value + "/index.html");

@@ -1,5 +1,8 @@
 import {request} from "../core/rpc.js";
 
+import {tree} from "./tree.js";
+import {attachHint, dismiss} from "./hint.js";
+
 const rpc = (name, args) => request("catalog."+name,args);
 const states = {confirmed:"Подтверждено", calculated:"По расчёту", unknown:"Не проверено", incompatible:"Несовместимо"};
 
@@ -23,8 +26,8 @@ const labels = {
 };
 
 // Project the member axes returned by Lua. Only the viewing transform lives here.
-function preview(item) {
-  const canvas = $("#product-view").prop("hidden",false)[0];
+function preview(item, canvas = $("#product-view")[0]) {
+  canvas.hidden = false;
   const ctx = canvas.getContext("2d");
   const project = ([x,y,z]) => [x-y, (x+y)/2-z];
   const faces=[];
@@ -63,18 +66,19 @@ function preview(item) {
   }
 }
 export function products(action, operation, build, endpoint) {
-  let offset=0, card;
+  let card;
   const filters=$("#product-search");
   const details=$("#product-detail");
   const manufacturer=$("#manufacturer");
   const panel=$("#product-panel");
-  const limit=20;
+
 
   async function show(uid) {
+    dismiss();
     const d=await rpc("product",{uid});
     const {accessories}=await rpc("accessories",{uid});
     card=d;
-    details.empty().append($("<h3>").text(d.uid+" · "+(d.name || "Наименование не проверено")),
+    details.scrollTop(0).empty().append($("<h3>").text(d.uid+" · "+(d.name || "Наименование не проверено")),
       $("<p>").text([d.series,d.category,d.deviceType,d.material,d.coating].filter(Boolean).join(" · ")),
       $("<p>").text("Ш × В × Д, мм · "+[d.width,d.height,d.length].map(n=>n??"не проверено").join(" × ")),
       link(d.source,"Источник ↗"));
@@ -97,7 +101,13 @@ export function products(action, operation, build, endpoint) {
         const target=row.target || row.component;
         const note=row.target ? states[row.status] :
           row.quantity+" × "+(row.included?"в комплекте":"для монтажа")+(row.verified?"":" · не проверено");
-        $("<div>").append($("<button>").text(target).on("click",action(()=>show(target))),
+        const button=$("<button>").text(target).on("click",action(()=>show(target)));
+        if (row.target) {
+          const caption=[labels[row.generator],row.name].filter(Boolean).join(" · ") || "Наименование не проверено";
+          button.addClass("accessory").append($("<span>").text(caption));
+          attachHint(button,row,caption,preview,d);
+        }
+        $("<div class='related'>").append(button,
           $("<span>").text(" "+note+" ").toggleClass("unverified",row.target?row.status!=="confirmed":!row.verified),
           link(row.source,"↗")).appendTo(details);
       }
@@ -126,7 +136,9 @@ export function products(action, operation, build, endpoint) {
     $("#product-angle").closest("label").prop("hidden",!["adjustable_elbow","hinge_elbow"].includes(d.generator) && !wire);
     $("#product-inlet").closest("label").prop("hidden",!d.parameters.some(p=>p.key==="reduction"));
     $("#mount-height").closest("label").prop("hidden",d.generator!=="fitting_cover" || !!d.height);
-    $("#product-results").val(d.uid);
+    $("#product-results .articles button").each(function () {
+      $(this).attr("aria-pressed",$(this).data("uid")===d.uid);
+    });
     const adapter=d.parameters.some(p=>p.key==="inletProfiles");
     if (adapter) details.append("<p>Для переходника сначала постройте подходящий входной лоток.</p>");
     $("#product-pick").prop("disabled",adapter);
@@ -134,36 +146,29 @@ export function products(action, operation, build, endpoint) {
     $("#product-next").prop("disabled",!endpoint()?.point?.uid);
   }
 
-  async function search(page=0) {
-    offset=page;
+  async function search() {
     const args=Object.fromEntries(new FormData(filters[0]));
     args.ratings={};
     for (const key of ["current","voltage","poles"]) {
       if (args[key]) args.ratings[key]=Number(args[key]);
       delete args[key];
     }
-    const {devices}=await rpc("search",{...args,limit,offset});
-    const results=$("#product-results").empty();
-    for (const d of devices)
-      results.append(new Option(d.article+" · "+(d.name||"Не проверено"),d.uid));
-    $("#product-prev").prop("disabled",offset===0);
-    $("#product-more").prop("disabled",devices.length<limit);
-    $("#product-range").text(devices.length ? (offset+1)+"–"+(offset+devices.length) : "Нет изделий");
     details.empty();
     $("#product-tools,#product-view").prop("hidden",true);
-    if (devices.length) await show(devices[0].uid);
+    await tree(args,rpc,action,show);
   }
 
   async function changeCatalog() {
     const fields=await rpc("filters",{manufacturer:manufacturer.val()});
     filters.find("input").val("");
+    const electrical=manufacturer.find(":selected").data("kind")==="equipment";
+    $("#product-filters").prop("open",electrical);
     filters.find("datalist").remove();
     for (const [key,values] of Object.entries(fields)) {
       const id="options-"+key;
       filters.find("[name="+key+"]").attr("list",id);
       $("<datalist>").attr("id",id).append(values.map(v=>new Option(v,v))).appendTo(filters);
     }
-    const electrical=manufacturer.find(":selected").data("kind")==="equipment";
     filters.find("[name=current],[name=voltage],[name=poles]").closest("label").prop("hidden",!electrical);
     $("#product-generator").val("").closest("label").prop("hidden",electrical);
     await search();
@@ -185,7 +190,7 @@ export function products(action, operation, build, endpoint) {
       await operation("pick_point",{});
     const form=$("#product-form").val();
     const batch=await request("trays.plan",{...start,uid:card.uid,layer:$("#tray-layer").val(),
-      continue:continuation,connection:$("#product-connection").val()||undefined,angle:Number($("#product-angle").val()),form:form || undefined,
+      previewOnly:mode==="preview",continue:continuation,connection:$("#product-connection").val()||undefined,angle:Number($("#product-angle").val()),form:form || undefined,
       radius:Number($("#product-radius").val()),cut:form==="trim"?Number($("#product-cut").val()):undefined,
       wallThickness:Number($("#product-wall").val()),inlet:Number($("#product-inlet").val()),mountHeight:Number($("#mount-height").val())});
     preview(batch.items[0]);
@@ -193,16 +198,9 @@ export function products(action, operation, build, endpoint) {
     return build(batch,mode==="next");
   }
 
-  $("#product-toggle").on("click",action(async()=>{
-    panel.prop("hidden",!panel.prop("hidden"));
-    $("#product-toggle").attr("aria-expanded",!panel.prop("hidden"));
-    await open();
-  }));
   filters.on("submit",e=>{e.preventDefault();action(()=>search())();});
   manufacturer.on("change",action(changeCatalog));
-  $("#product-prev").on("click",action(()=>search(offset-limit)));
-  $("#product-more").on("click",action(()=>search(offset+limit)));
-  $("#product-results").on("change",action(()=>show($("#product-results").val())));
   for (const mode of ["preview","pick","next"])
     $("#product-"+mode).on("click",action(()=>place(mode)));
+  return open;
 }

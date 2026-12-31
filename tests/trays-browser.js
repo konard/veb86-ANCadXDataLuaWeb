@@ -8,13 +8,8 @@ async page => {
     if (await page.locator("#tray-message.error").count()) throw Error(await page.innerText("#tray-message"));
   }
   await click('[data-page="trays"]');
-  await page.selectOption("#tray-coat","Сендзимир");
-  await click("#tray-parts button:nth-child(6)");
-  await click("#tray-pick");
-  await page.selectOption("#tray-port","1");
-  await click("#tray-parts button:first-child");
-  await click("#tray-next");
-  await page.getByText("IEK Demo-P",{exact:true}).waitFor();
+  await click("#route-toggle");
+  if (await page.isVisible("#product-panel")) throw Error("overlapping panels");
   await page.selectOption("#tray-coat","ZL");
   await page.selectOption("#tray-edge","1");
   await click("#tray-read");
@@ -31,7 +26,7 @@ async page => {
     throw Error("reserve");
   const [download] = await Promise.all([page.waitForEvent("download"),click("#tray-export")]);
   if (await download.failure()) throw Error("Excel");
-  await page.setViewportSize({width: 1440,height:1000});
-  await page.screenshot({path:"docs/screenshots/trays.png",fullPage:true});
+  await click("#product-toggle");
+  if (await page.isVisible("#route-panel") || !await page.isVisible("#product-results")) throw Error("catalog mode");
   return "OK";
 }

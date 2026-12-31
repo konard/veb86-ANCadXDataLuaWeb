@@ -12,7 +12,14 @@ async page => {
     await ready();
   }
   await click('[data-page="trays"]');
-  await click("#product-toggle");
+  if (await page.isVisible("#route-panel") || await page.locator("#tray-parts").count()) throw Error("duplicate selector");
+  if (await page.locator("#product-results > details").count() < 3) throw Error("families");
+  await click(".paging button:last-child");
+  if (!(await page.innerText(".paging")).includes("21–")) throw Error("branch pagination");
+  await click("#product-results summary:text-is('S5')");
+  await click("#product-results details:has(> summary:text-is('S5')) summary:text-is('Лотки')");
+  await click("#product-results details:has(> summary:text-is('S5')) .branch:visible");
+  if (!(await page.innerText("#product-detail")).includes("S5")) throw Error("branch selection");
   await page.selectOption("#manufacturer","EQUIPMENT");
   await ready();
   await page.waitForSelector('[name="voltage"]');
@@ -26,9 +33,30 @@ async page => {
   if (await page.isVisible("#product-tools")) throw Error("unchecked product");
   if (!(await page.innerText("#product-detail")).includes("не проверено × не проверено")) throw Error("unknown dimensions");
   await search("35262");
+  const elbow=page.locator(".accessory").filter({hasText:"DKC:36002"});
+  if (!(await elbow.innerText()).includes("90°")) throw Error("missing description");
+  await elbow.hover();
+  await page.waitForSelector("#product-hint canvas:visible");
+  if (!(await page.innerText("#product-detail h3")).includes("35262")) throw Error("hover selected part");
+  await page.screenshot({path:"docs/screenshots/trays.png"});
+  await page.keyboard.press("Escape");
+  if (await page.isVisible("#product-hint")) throw Error("stale hint");
+  await page.mouse.move(0,0);
+  await elbow.focus();
+  await page.waitForSelector("#product-hint canvas:visible");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({width:375,height:780});
+  for (const id of ["35262600","FC15010"]) {
+    await page.locator(".accessory").filter({hasText:id}).hover();
+    await page.waitForSelector("#product-hint canvas:visible");
+    if (await page.evaluate(()=>document.body.scrollWidth>innerWidth)) throw Error("narrow viewport");
+    await page.keyboard.press("Escape");
+  }
+  await page.setViewportSize({width:1440,height:1000});
   await click("#product-preview");
   await click("#product-pick");
-  await click('#product-detail button:text-is("DKC:36002")');
+  await elbow.click();
+  await ready();
   await click("#product-next");
   const row=page.locator("#tray-grid .tabulator-row").filter({hasText:"CM010610"});
   if (await row.locator('[tabulator-field="total"]').innerText()!=="0") throw Error("duplicate purchase");

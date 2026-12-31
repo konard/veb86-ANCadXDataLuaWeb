@@ -105,8 +105,11 @@ static class ProductChecks
         Task<JToken> Plan(string article, JToken start=null, string form=null, string error=null, string connection=null) =>
             rpc("trays.plan",new {uid="DKC:"+article,layer="KNS",point=start??origin,@continue=start!=null,
                 connection,inlet=400,mountHeight=50,angle=45,radius=150,cut=form=="trim"?(int?)500:null,form},error);
-        var tooltip = await rpc("trays.plan",new {uid="DKC:36002",layer="KNS",point=origin,previewOnly=true},null);
+        await Plan("FC15010",error:"Начните переход");
+        var pending = await Plan("35262");
+        var tooltip = await rpc("trays.plan",new {uid="DKC:FC15010",layer="KNS",point=origin,previewOnly=true},null);
         Check(tooltip["planId"]==null && tooltip["items"][0]["members"].Any(),"preview without build token");
+        await rpc("trays.build_batch",pending,null);
         await Plan("LX8304K",error:"не проверены");
         foreach (var (article,count) in new[] { ("35262",2), ("36002",2), ("36122",3), ("36182",4),
             ("36308",2), ("37519",3), ("36014",2), ("LL5020",2), ("LT5302",3), ("LX5302",4), ("LE5002",2) })

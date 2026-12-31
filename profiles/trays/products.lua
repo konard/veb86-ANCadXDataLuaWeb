@@ -178,7 +178,8 @@ function product_plan(o)
         port(a.pos,dir,up,a.w,a.h)
     end
     port(O,{-1,0,0},Z,w,h)
-    if kind=="transition" and p.inletProfiles then
+    -- A standalone illustration has no joint. Only a plan with an inlet can be built.
+    if kind=="transition" and p.inletProfiles and (o.continue or o.previewOnly~=true) then
         assert(o.continue,"Начните переход с лотка")
         assert(pt.profile and string.find(" "..p.inletProfiles.." "," "..pt.profile.." ",1,true),"Профиль входа")
         local input=catalog.product(pt.uid)
