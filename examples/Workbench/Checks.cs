@@ -179,6 +179,8 @@ end");
         await ProductChecks.Run(Rpc);
         await CatalogChecks.Run(Rpc, data, drawing, switchTo, client);
         module.Close(drawing);
+        var reopened = await Rpc("GET_SELECTION_STATE", new {});
+        Check((string)reopened["document"] != (string)selection["document"], "close drops document selection cache");
         await Rpc("UPDATE_STATE", edit, "активный");
     }
 }

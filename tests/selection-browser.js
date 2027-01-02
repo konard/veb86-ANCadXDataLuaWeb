@@ -2,7 +2,7 @@
 async page => {
   page.setDefaultTimeout(5000);
   let revision = 1, handles = ["ab","FF"], document = "first";
-  let polls = 0, reads = 0, reverse = 0, edits = 0;
+  let unavailable = false, polls = 0, reads = 0, reverse = 0, edits = 0;
   const table = {id:"sheet", title:"Sheet", columns:[{field:"name",title:"Name",editor:"input"}],
     rows:[{id:"1", name:"Cable", handles:["AB","AC"]},{id:"2",name:"Tray",handles:["DE"]}]};
   const view = {session:"session",document,ui:{tables:[table],diagnostics:[],
@@ -15,6 +15,7 @@ async page => {
       case "XDW_SYNC_FROM_DWG": reads++; result = view; break;
       case "XDW_GET_SELECTION_STATE":
         polls++;
+        if (unavailable) return route.fulfill({json:{status:"error",error:{code:"Нет активного документа."}}});
         result = parameters.revision === revision ? {revision} : {revision,handles,document};
         break;
       case "XDW_SELECT_IN_DWG":
@@ -70,6 +71,11 @@ async page => {
     await page.waitForSelector("#tray-grid .cad-selected:has-text('Unsaved')");
     if (await page.locator("#drawing .cad-selected").count() || reads !== 2 || reverse !== 2)
       throw Error("tray subscription");
+    unavailable = true;
+    await page.waitForSelector("#cad-error:not(:empty)");
+    await page.waitForSelector(".cad-selected",{state:"detached"});
+    unavailable = false;
+    await page.waitForSelector("#tray-grid .cad-selected");
     document = "other"; revision++;
     await page.waitForSelector(".cad-selected",{state:"detached"});
     await page.uncheck("#cad-sync");

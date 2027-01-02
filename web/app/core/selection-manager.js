@@ -38,7 +38,10 @@ export function synchronize(enabled, reportError) {
         publish(Object.freeze({...state, handles: Object.freeze(state.handles)}));
       }
     } catch (error) {
-      if (run === generation) reportError(error.message);
+      if (run !== generation) return;
+      // The last document may have closed. Fetch a full snapshot on recovery.
+      if (current) publish(null);
+      reportError(error.message);
     } finally {
       polling = false;
     }
