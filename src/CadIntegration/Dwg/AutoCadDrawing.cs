@@ -44,9 +44,13 @@ internal sealed partial class AutoCadDrawing : IDrawing
         return selection.Status == PromptStatus.OK ? selection.Value.GetObjectIds() : Array.Empty<ObjectId>();
     }
 
-    public string[] SelectionHandles() => ImpliedIds()
-        .Where(id => !id.IsNull && id.IsValid && !id.IsErased)
-        .Select(id => id.Handle.ToString()).ToArray();
+    public string[] SelectionHandles()
+    {
+        using var locked = document.LockDocument();
+        return ImpliedIds()
+            .Where(id => !id.IsNull && id.IsValid && !id.IsErased)
+            .Select(id => id.Handle.ToString()).ToArray();
+    }
 
     public JArray Read(string scope, ISet<string> systemTypes, bool trays = false)
     {
