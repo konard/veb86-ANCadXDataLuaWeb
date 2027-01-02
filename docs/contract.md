@@ -67,6 +67,7 @@ end
 | XDW_SYNC_FROM_DWG | `profile`, `scope` равен `modelspace` или `selection` | `ui`, `pendingUpdatesCount`, `session` |
 | XDW_UPDATE_STATE | `profile`, `entityId`, `field`, `value` | `ui`, `pendingUpdatesCount`, `session` |
 | XDW_WRITE_TO_DWG | `profile` | `updatedEntities`, `errors[]` |
+| XDW_GET_SELECTION_STATE | необязательная `revision` | `revision`, при новой ревизии также `document`, `handles[]` |
 | XDW_SELECT_IN_DWG | `handles[]`, `zoom` | `selected` |
 | XDW_EXPORT_XLSX | `profile`, `sheet` равен `id` таблицы | `downloadUrl` под `/widgets/_exports/` |
 | XDW_SAVE_SNAPSHOT | `profile`, необязательный `path` | `saved`, `path` |
@@ -133,3 +134,9 @@ end
  "origin":[1500,200,2000],"rotationDeg":90,"pitchDeg":0,"layer":"ЭО_Лотки_3D",
  "xdata":{"DEVICE_Name":"Ответвитель DPT 200x80","DEVICE_Code":"36144KHDZ","DEVICE_Manufacturer":"ДКС"}}]}
 ```
+
+### Синхронизация выделения
+
+`XDW_GET_SELECTION_STATE` без параметров возвращает полное выделение активного документа (пустой массив после снятия). При совпадении ревизии ответ содержит только ревизию. Идентификатор `document` также возвращается при чтении DWG и обновлении состояния. Сравнивайте Handle только внутри одного документа.
+
+Общий переключатель запускает опрос раз в 300 мс. Для нового раздела зарегистрируйте функцию подключения в `followers` в `web/app/core/main.js`. В ней вызовите `subscribe(listener)` из `core/selection-manager.js` и верните функцию отписки. Подписчик сразу получает текущее состояние (`null` до первого ответа), которое доступно и через `selection()`. Для таблиц с массивами `handles` см. `followTrays`. Вызывайте `selectInDrawing` из `core/cad-bridge.js` только при действиях пользователя.

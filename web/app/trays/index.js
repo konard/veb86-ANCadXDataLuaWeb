@@ -2,6 +2,17 @@ import {request} from "../core/rpc.js";
 import "./style.css";
 import {products} from "./products.js";
 
+import {followSelection, highlightRows} from "../shared/selection.js";
+
+let follower;
+export function followTrays() {
+  follower = followSelection(() => report, matches => highlightRows(grid, matches));
+  return () => {
+    follower.stop();
+    follower = null;
+  };
+}
+
 let database, cards, preview, last, report, grid, busy, handles, all;
 
 function action(fn) {
@@ -86,6 +97,7 @@ async function specification() {
   grid?.destroy();
   grid = new Tabulator("#tray-grid",{layout:"fitColumns", data:table.rows,
     columns:table.columns.map(c => ({...c, formatter:"plaintext", minWidth:130})), placeholder:"Нет элементов КНС"});
+  grid.on("tableBuilt", () => follower?.refresh());
   $("#tray-export").prop("disabled", !table.rows.length);
   $("#tray-all").text(handles && all ? "Текущая трасса" : "Весь чертёж");
   return "Спецификация · " + (!all && handles ? "текущая трасса" : "весь чертёж");

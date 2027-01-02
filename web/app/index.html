@@ -25,6 +25,11 @@
       <button data-page="trays" aria-pressed="false">3D Трассы</button>
       <button data-page="designer" aria-pressed="false">Конструктор</button>
     </nav>
+    <div class="cad-control">
+      <label><input type="checkbox" id="cad-sync">Автоматическая синхронизация выделения с CAD</label>
+      <span id="cad-missing" role="status"></span>
+      <span id="cad-error" role="status"></span>
+    </div>
     <span id="connection">Подключение…</span>
     <button class="drawing-action" id="save" disabled><svg viewBox="0 0 24 24"><path d="M4 5h12l4 4v11H4Zm4 0v5h7V5m-7 15v-6h8v6"/></svg>Снимок</button>
     <button id="write" class="primary drawing-action" disabled><svg viewBox="0 0 24 24"><path d="M4 18v3h16v-3M12 16V3m-6 7 6 6 6-6"/></svg>Записать в DWG <span id="pending">0</span></button>
