@@ -141,3 +141,11 @@ nav button[aria-pressed=true] { background: #294762; color: #80edd3 }
 #notice.error { color: #a72323 }
 @media (max-width: 1150px) { .catalog-layout { grid-template-columns: 1fr 1fr } }
 @media (max-width: 640px) { .catalog-layout { grid-template-columns: 1fr } nav button { padding: 6px; font-size: 12px } }
+
+.cad-control { font-size: 13px; max-width: 245px }
+.cad-control label { cursor: pointer; line-height: 1.25 }
+#cad-sync { min-height: 0; width: 17px; height: 17px; flex: none; accent-color: var(--accent) }
+#cad-missing, #cad-error { color: #ffda99; display: block }
+#grid .cad-selected, #tray-grid .cad-selected, #tree .cad-selected > .jstree-wholerow {
+  background: #c8f3e9; box-shadow: inset 3px 0 var(--accent);
+}

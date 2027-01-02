@@ -10,6 +10,7 @@ namespace ANcadXDataLuaWeb;
 internal interface IDrawing
 {
     object Document { get; }
+    string[] SelectionHandles();
     object PickPoint();
     JArray PathVertices();
     JArray Build(TrayPart[] parts);

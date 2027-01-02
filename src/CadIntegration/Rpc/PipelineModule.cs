@@ -36,8 +36,11 @@ internal sealed class SessionState
     public JObject Data { get; private set; }
     public JArray Updates => (JArray)Data["updates"];
 
-    public SessionState(JArray entities)
+    private readonly string document;
+
+    public SessionState(JArray entities, string document)
     {
+        this.document = document;
         handles = new HashSet<string>(entities.Select(e => (string)e["handle"]));
     }
 
@@ -54,7 +57,7 @@ internal sealed class SessionState
         // The server checks nesting and byte limits during response creation. A rejected
         // response must never replace the state the browser last saw.
         var response = IpcMessage.CreateResponse(requestId,
-            JsonConvert.SerializeObject(new { ui, pendingUpdatesCount = updates.Count, session = Id }));
+            JsonConvert.SerializeObject(new { ui, pendingUpdatesCount = updates.Count, session = Id, document }));
         Data = result;
         return response;
     }
@@ -72,6 +75,29 @@ internal sealed class PipelineModule : IDisposable
     private readonly CatalogProvider catalogs = new();
     private readonly Dictionary<(object Document, string Profile), SessionState> sessions = new();
 
+    private sealed class SelectionCache
+    {
+        public readonly string Document = Guid.NewGuid().ToString("N");
+        public long Revision;
+        public string[] Handles;
+    }
+
+    private readonly Dictionary<object, SelectionCache> selections = new();
+    private long revision;
+
+    // Document events only invalidate. Read PICKFIRST on the next Idle request.
+    public void SelectionChanged(object document)
+    {
+        if (selections.TryGetValue(document, out var cache)) cache.Handles = null;
+    }
+
+    private SelectionCache Selection(object document)
+    {
+        if (!selections.TryGetValue(document, out var cache))
+            selections[document] = cache = new SelectionCache();
+        return cache;
+    }
+
     public PipelineModule(IIpcService ipc, Func<IDrawing> active, string profiles, string storage, string root)
     {
         this.ipc = ipc;
@@ -84,7 +110,7 @@ internal sealed class PipelineModule : IDisposable
             var service = new Catalog.CatalogService(root, storage);
             lua = new LuaPipelineHost(service, new Catalog.Products(root));
             foreach (var name in new[] { "GET_PROFILES", "SYNC_FROM_DWG", "UPDATE_STATE", "WRITE_TO_DWG",
-                                         "SELECT_IN_DWG", "EXPORT_XLSX", "SAVE_SNAPSHOT" })
+                                         "GET_SELECTION_STATE", "SELECT_IN_DWG", "EXPORT_XLSX", "SAVE_SNAPSHOT" })
                 module.RegisterCommand("XDW_" + name, Dispatch);
             catalogModule = new CatalogModule(ipc, active, service, lua, profiles);
         }
@@ -94,6 +120,7 @@ internal sealed class PipelineModule : IDisposable
     public void Dispose() { catalogModule.Dispose(); module.Dispose(); }
     public void Close(object document)
     {
+        selections.Remove(document);
         catalogModule.Close(document);
         foreach (var key in sessions.Keys.Where(k => k.Document == document).ToArray()) sessions.Remove(key);
     }
@@ -129,13 +156,27 @@ internal sealed class PipelineModule : IDisposable
             return Reply(new { profiles = Profiles().Select(p => new { id = p.Id, title = p.Title, widget = p.HasWidget(ipc.WidgetsDirectory) }) });
 
         var drawing = active();
+        if (command == "XDW_GET_SELECTION_STATE")
+        {
+            var cache = Selection(drawing.Document);
+            if (cache.Handles == null)
+            {
+                cache.Handles = drawing.SelectionHandles();
+                cache.Revision = ++revision;
+            }
+            if ((long?)args["revision"] == cache.Revision) return Reply(new { revision = cache.Revision });
+            return Reply(new { revision = cache.Revision, document = cache.Document, handles = cache.Handles });
+        }
+
         string token = (string)args["session"];
         if (command == "XDW_SELECT_IN_DWG")
         {
             if (token != null && !sessions.Any(pair => pair.Key.Document == drawing.Document && pair.Value.Id == token))
                 throw StaleSession();
             var handles = args["handles"] as JArray ?? throw new ArgumentException("Ожидается массив handles.");
-            return Reply(new { selected = drawing.Select(handles.Values<string>().ToArray(), (bool?)args["zoom"] ?? false) });
+            var selected = drawing.Select(handles.Values<string>().ToArray(), (bool?)args["zoom"] ?? false);
+            SelectionChanged(drawing.Document);
+            return Reply(new { selected });
         }
 
         var profile = Profiles().SingleOrDefault(p => p.Id == (string)args["profile"])
@@ -157,7 +198,7 @@ internal sealed class PipelineModule : IDisposable
                 }
             }
             var data = lua.Run(profile.Directory, catalogs.Get(profile.Directory), entities, context);
-            var fresh = new SessionState(entities);
+            var fresh = new SessionState(entities, Selection(drawing.Document).Document);
             var response = fresh.Publish(requestId, data);
             sessions[key] = fresh;
             return response;

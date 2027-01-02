@@ -1,4 +1,25 @@
 import {request, pending} from "../core/rpc.js";
+import {selectInDrawing} from "../core/cad-bridge.js";
+import {followSelection, highlightRows} from "../shared/selection.js";
+
+let follower;
+export function followDrawing() {
+  follower = followSelection(current, (matches, state) => {
+    if (state && grid?.getSelectedRows().length) grid.deselectRow();
+    highlightRows(grid, matches);
+    const tree = $("#tree").jstree(true);
+    if (!tree) return;
+    if (state && tree.get_selected().length) tree.deselect_all(true);
+    $("#tree .jstree-node").each(function () {
+      this.classList.toggle("cad-selected", !this.closest(".jstree-hidden") && matches(tree.get_node(this).data));
+    });
+  });
+  return () => {
+    clearTimeout(selectionTimer);
+    follower.stop();
+    follower = null;
+  };
+}
 
 const views = pending;
 let busy = false;
@@ -19,17 +40,21 @@ function controls() {
   $("#grid, #tree, #tabs").toggleClass("busy", busy);
 }
 
-async function rpc(name, parameters, apply) {
+function rpc(name, parameters, apply) {
+  return run(() => request("XDW_" + name, parameters), apply, name === "UPDATE_STATE");
+}
+
+async function run(send, apply, restoreGrid = false) {
   if (busy) return;
   busy = true;
   controls();
   const status = $("#status").removeClass("error").text("Выполняется…");
   try {
-    status.text(apply(await request("XDW_" + name, parameters)));
+    status.text(apply(await send()));
   } catch (error) {
     if (error instanceof TypeError) $("#connection").removeClass("live").text("Проверьте сервер");
     status.addClass("error").text(error.message);
-    if (name === "UPDATE_STATE") renderGrid();
+    if (restoreGrid) renderGrid();
   } finally {
     busy = false;
     controls();
@@ -41,7 +66,7 @@ function session() {
 }
 
 function select(handles) {
-  if (handles?.length) rpc("SELECT_IN_DWG", {...session(), handles, zoom: true},
+  if (handles?.length) run(() => selectInDrawing(handles, {...session(), zoom: true}),
     result => "Выделено в DWG · " + result.selected);
 }
 
@@ -60,6 +85,7 @@ function renderGrid() {
   grid = null;
   $("#grid, #tabs, #hint").empty();
   if (!view?.ui.tables.length) {
+    follower?.refresh();
     $("<p>").text(view ? "Нет таблиц" : "Выберите профиль и нажмите «Прочитать DWG».").appendTo("#grid");
     return;
   }
@@ -82,13 +108,16 @@ function renderGrid() {
     data: structuredClone(sheet.rows), columns, layout: "fitColumns", height: "100%",
     placeholder: "Нет объектов", nestedFieldSeparator: false, editTriggerEvent: "dblclick"
   });
+  grid.on("tableBuilt", () => follower?.refresh());
   // Let a double-click start editing before dispatching a selection request.
   grid.on("cellEditing", () => clearTimeout(selectionTimer));
   grid.on("rowClick", (event, row) => {
     clearTimeout(selectionTimer);
     if (event.detail > 1 || row.getElement().querySelector(".tabulator-editing")) return;
-    grid.deselectRow();
-    row.select();
+    if (!follower) {
+      grid.deselectRow();
+      row.select();
+    }
     selectionTimer = setTimeout(() => select(row.getData().handles), 320);
   });
   grid.on("cellEdited", cell => rpc("UPDATE_STATE", {...session(), entityId: cell.getRow().getData().id,
@@ -106,11 +135,15 @@ function render() {
     text: node.text, data: node.handles, state: {opened: depth === 0 || (depth === 1 && i === 0)},
     children: nodes(node.children || [], depth + 1)
   }));
+  tree.on("ready.jstree after_open.jstree after_close.jstree search.jstree clear_search.jstree", () => follower?.refresh());
   tree.off("select_node.jstree").one("ready.jstree", () => {
     if ($("#search").val()) $("#search").trigger("input");
   }).jstree({core: {data: nodes(view?.ui.tree || []), force_text: true, multiple: false,
     themes: {dots: false}}, plugins: ["search", "wholerow"], search: {show_only_matches: true}})
-    .on("select_node.jstree", (_, info) => select(info.node.data));
+    .on("select_node.jstree", (_, info) => {
+      select(info.node.data);
+      if (follower) info.instance.deselect_all(true);
+    });
   const diagnostics = view?.ui.diagnostics || [];
   $("#count").text(diagnostics.length);
   $(".diagnostics").toggleClass("warn", !!diagnostics.length);
