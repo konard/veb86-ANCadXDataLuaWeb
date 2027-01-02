@@ -60,9 +60,27 @@ static class Checks
         var reads = drawing.Reads;
         result = await Rpc("UPDATE_STATE", edit);
         Check((int)result["pendingUpdatesCount"] == 2 && drawing.Reads == reads, "RAM edit and profile isolation");
+        var selection = await Rpc("GET_SELECTION_STATE", new {});
+        var revision = (long)selection["revision"];
+        Check(selection["handles"].Values<string>().SequenceEqual(drawing.Selected) &&
+            (string)selection["document"] == (string)result["document"] &&
+            (await Rpc("GET_SELECTION_STATE", new { revision }))["handles"] == null &&
+            drawing.SelectionReads == 1, "cached selection and revision-only response");
+        drawing.Selected = Array.Empty<string>();
+        module.SelectionChanged(drawing);
+        module.SelectionChanged(drawing);
+        Check(drawing.SelectionReads == 1, "events defer selection reads");
+        var cleared = await Rpc("GET_SELECTION_STATE", new { revision });
+        Check((long)cleared["revision"] > revision && !cleared["handles"].Any() &&
+            drawing.SelectionReads == 2 && drawing.Reads == reads, "clear without reloading DWG");
         Check((int)(await Rpc("SELECT_IN_DWG", new { handles = group, zoom = true }))["selected"] == 2 &&
             drawing.Zoom && drawing.Selected.SequenceEqual(group), "selection and zoom");
+        var selected = await Rpc("GET_SELECTION_STATE", new {});
+        Check(selected["handles"].Values<string>().SequenceEqual(group), "reverse selection invalidates cache");
         switchTo(new SampleDrawing());
+        var other = await Rpc("GET_SELECTION_STATE", new {});
+        Check((string)other["document"] != (string)selected["document"] &&
+            (long)other["revision"] != (long)selected["revision"], "separate drawing selections");
         await Rpc("WRITE_TO_DWG", new { profile }, "активный");
         await Rpc("SYNC_FROM_DWG", first);
         await Rpc("SELECT_IN_DWG", new { handles = group, session = token }, "активный");

@@ -23,14 +23,29 @@ public sealed class Plugin : IExtensionApplication
         module = new PipelineModule(HttpServerPlugin.Ipc, () => new AutoCadDrawing(),
             Path.Combine(root, "profiles"), Path.Combine(Environment.GetFolderPath(
                 Environment.SpecialFolder.MyDocuments), "ANcadXDataLuaWeb"), root);
-        Application.DocumentManager.DocumentToBeDestroyed += Closing;
+        var documents = Application.DocumentManager;
+        foreach (Document document in documents) document.ImpliedSelectionChanged += SelectionChanged;
+        documents.DocumentCreated += Created;
+        documents.DocumentToBeDestroyed += Closing;
     }
 
-    private static void Closing(object sender, DocumentCollectionEventArgs e) => module.Close(e.Document);
+    private static void Created(object sender, DocumentCollectionEventArgs e) =>
+        e.Document.ImpliedSelectionChanged += SelectionChanged;
+
+    private static void SelectionChanged(object sender, EventArgs e) => module.SelectionChanged(sender);
+
+    private static void Closing(object sender, DocumentCollectionEventArgs e)
+    {
+        e.Document.ImpliedSelectionChanged -= SelectionChanged;
+        module.Close(e.Document);
+    }
 
     public void Terminate()
     {
-        Application.DocumentManager.DocumentToBeDestroyed -= Closing;
+        var documents = Application.DocumentManager;
+        documents.DocumentCreated -= Created;
+        documents.DocumentToBeDestroyed -= Closing;
+        foreach (Document document in documents) document.ImpliedSelectionChanged -= SelectionChanged;
         module?.Dispose();
     }
 

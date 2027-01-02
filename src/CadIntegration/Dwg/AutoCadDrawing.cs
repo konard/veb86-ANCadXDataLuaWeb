@@ -38,6 +38,16 @@ internal sealed partial class AutoCadDrawing : IDrawing
         }).ToArray();
     }
 
+    private ObjectId[] ImpliedIds()
+    {
+        var selection = document.Editor.SelectImplied();
+        return selection.Status == PromptStatus.OK ? selection.Value.GetObjectIds() : Array.Empty<ObjectId>();
+    }
+
+    public string[] SelectionHandles() => ImpliedIds()
+        .Where(id => !id.IsNull && id.IsValid && !id.IsErased)
+        .Select(id => id.Handle.ToString()).ToArray();
+
     public JArray Read(string scope, ISet<string> systemTypes, bool trays = false)
     {
         using var locked = document.LockDocument();
@@ -46,8 +56,7 @@ internal sealed partial class AutoCadDrawing : IDrawing
         IEnumerable<ObjectId> ids;
         if (scope == "selection")
         {
-            var selection = document.Editor.SelectImplied();
-            ids = selection.Status == PromptStatus.OK ? selection.Value.GetObjectIds() : Array.Empty<ObjectId>();
+            ids = ImpliedIds();
         }
         else
         {

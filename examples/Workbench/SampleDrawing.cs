@@ -60,6 +60,13 @@ sealed partial class SampleDrawing : IDrawing
             Schema, systemTypes);
     }
 
+    public int SelectionReads;
+    public string[] SelectionHandles()
+    {
+        SelectionReads++;
+        return Selected;
+    }
+
     public int Select(string[] handles, bool zoom)
     {
         Selected = handles.Distinct().Where(Objects.ContainsKey).ToArray();
